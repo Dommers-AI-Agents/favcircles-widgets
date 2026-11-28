@@ -1,42 +1,77 @@
 import Foundation
 
-/// Steady hiss of rain (high-passed pink) with individual drops: short
-/// decaying pings at random pitches, a few hundred a second.
+/// Rain as it sounds through a window: a soft, slowly breathing wash of
+/// filtered noise, a fine patter of drops landing, and now and then a
+/// heavier drip. Every part is noise, never a pitched tone — the drops used
+/// to be sine pings, which read as electronic chirps, not water (Wes,
+/// 2026-11-28: "digital robot noises, not calming rain").
 public final class RainVoice: SleepVoice {
     public let kind = SleepSoundKind.rain
     private var rng: NoiseRNG
     private let pink: PinkNoiseVoice
     private var hp: OnePole
     private var lp: OnePole
+    private var sizzleHP: OnePole
+    private var sizzleLP: OnePole
+    /// Each landing drop is one impulse through two wide (low-Q) bands: a
+    /// millisecond or two of broadband tick with no pitch to hear.
+    private var patterLow: BandPass
+    private var patterHigh: BandPass
+    private var patterLP: OnePole
+    private var dripLP: OnePole
+    private var dripEnv: Float = 0
+    private var dripDecay: Float = 0
+    /// The wash drifts a little louder and softer over several seconds.
+    private var swell: Float = 1
+    private var swellTarget: Float = 1
+    private var counter = 0
     private let sampleRate: Float
-    private struct Drop { var phase: Float = 0; var step: Float = 0; var env: Float = 0; var decay: Float = 0 }
-    private var drops = [Drop](repeating: Drop(), count: 12)
-    private var nextDrop = 0
-    private let dropsPerSecond: Float = 180
+    private let patterPerSecond: Float = 140
+    private let dripsPerSecond: Float = 2.5
 
     public init(sampleRate: Float, seed: UInt32) {
         self.sampleRate = sampleRate
         rng = NoiseRNG(seed: seed &+ 11)
         pink = PinkNoiseVoice(sampleRate: sampleRate, seed: seed &+ 12)
-        hp = OnePole(cutoffHz: 400, sampleRate: sampleRate)
-        lp = OnePole(cutoffHz: 6000, sampleRate: sampleRate)
+        hp = OnePole(cutoffHz: 300, sampleRate: sampleRate)
+        lp = OnePole(cutoffHz: 6500, sampleRate: sampleRate)
+        sizzleHP = OnePole(cutoffHz: 2500, sampleRate: sampleRate)
+        sizzleLP = OnePole(cutoffHz: 9000, sampleRate: sampleRate)
+        patterLow = BandPass(centerHz: 900, q: 0.8, sampleRate: sampleRate)
+        patterHigh = BandPass(centerHz: 2600, q: 1.1, sampleRate: sampleRate)
+        patterLP = OnePole(cutoffHz: 6000, sampleRate: sampleRate)
+        dripLP = OnePole(cutoffHz: 1100, sampleRate: sampleRate)
     }
 
     public func render(into out: UnsafeMutablePointer<Float>, frames: Int, gain: Float) {
-        let p = dropsPerSecond / sampleRate
+        let patterP = patterPerSecond / sampleRate
+        let dripP = dripsPerSecond / sampleRate
         for i in 0..<frames {
-            var s = lp.low(hp.high(pink.next())) * 1.6
-            if rng.unit() < p {
-                let hz = 1200 + rng.unit() * 4000
-                drops[nextDrop] = Drop(phase: 0, step: 2 * Float.pi * hz / sampleRate, env: 0.25 + rng.unit() * 0.35,
-                                       decay: 1 - (60 + rng.unit() * 200) / sampleRate)
-                nextDrop = (nextDrop + 1) % drops.count
+            counter += 1
+            if counter >= 1024 {
+                counter = 0
+                if rng.unit() < 0.08 { swellTarget = 0.8 + rng.unit() * 0.4 }
+                swell += (swellTarget - swell) * 0.02
             }
-            for d in 0..<drops.count where drops[d].env > 0.001 {
-                drops[d].phase += drops[d].step
-                s += sin(drops[d].phase) * drops[d].env
-                drops[d].env *= drops[d].decay
+            let wash = lp.low(hp.high(pink.next())) * 1.5
+            let sizzle = sizzleLP.low(sizzleHP.high(rng.next())) * 0.22
+
+            // Most drops are faint, a few are close (cubed, so heavy-tailed).
+            var impulse: Float = 0
+            if rng.unit() < patterP {
+                let u = rng.unit()
+                impulse = (0.15 + u * u * u * 0.85) * (rng.next() < 0 ? -1 : 1)
             }
+            let patter = patterLP.low(patterLow.process(impulse) * 7 + patterHigh.process(impulse) * 5)
+
+            if rng.unit() < dripP {
+                dripEnv = 0.12 + rng.unit() * 0.2
+                dripDecay = 1 - 1 / ((0.006 + rng.unit() * 0.01) * sampleRate)
+            }
+            let drip = dripLP.low(rng.next()) * dripEnv * 2
+            dripEnv *= dripDecay
+
+            let s = (wash + sizzle) * swell + patter + drip
             out[i] += max(-1, min(1, s)) * gain
         }
     }
