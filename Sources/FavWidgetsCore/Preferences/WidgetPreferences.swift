@@ -16,12 +16,25 @@ public struct WidgetPreferences: WidgetModel {
     /// so documents saved before the toggle existed still decode (Wes,
     /// 2026-11-20: "a toggle view between list and tile view").
     public var layout: WidgetTabLayout?
+    /// Store widgets the customer shows as their own card instead of inside
+    /// the "My Stores" stack (2026-11-30). Optional so older documents decode.
+    public var promotedStores: Set<String>?
 
-    public init(order: [String] = [], disabled: Set<String> = [], seenHints: Set<String> = [], layout: WidgetTabLayout? = nil) {
+    public init(order: [String] = [], disabled: Set<String> = [], seenHints: Set<String> = [], layout: WidgetTabLayout? = nil,
+                promotedStores: Set<String>? = nil) {
         self.order = order
         self.disabled = disabled
         self.seenHints = seenHints
         self.layout = layout
+        self.promotedStores = promotedStores
+    }
+
+    public func isPromoted(_ storeId: String) -> Bool { promotedStores?.contains(storeId) ?? false }
+
+    public mutating func setPromoted(_ promoted: Bool, storeId: String) {
+        var set = promotedStores ?? []
+        if promoted { set.insert(storeId) } else { set.remove(storeId) }
+        promotedStores = set
     }
 
     public var tabLayout: WidgetTabLayout { layout ?? .list }
@@ -31,7 +44,8 @@ public struct WidgetPreferences: WidgetModel {
     public static func merge(local: WidgetPreferences, remote: WidgetPreferences) -> WidgetPreferences {
         // Layout: local wins. Hints: union, a dismissed hint stays dismissed.
         WidgetPreferences(order: local.order, disabled: local.disabled,
-                          seenHints: local.seenHints.union(remote.seenHints), layout: local.layout ?? remote.layout)
+                          seenHints: local.seenHints.union(remote.seenHints), layout: local.layout ?? remote.layout,
+                          promotedStores: local.promotedStores ?? remote.promotedStores)
     }
 
     public func isEnabled(_ descriptor: FavWidgetDescriptor) -> Bool {
@@ -85,6 +99,57 @@ public enum WidgetOrdering {
         let visibleSet = Set(visibleIds)
         var next = reordered.makeIterator()
         return all.map { id in visibleSet.contains(id) ? (next.next() ?? id) : id }
+    }
+
+    /// A new `order` to save after a reorder, keeping the ids this build
+    /// doesn't know (a store widget whose details haven't loaded yet, a
+    /// widget from a newer build) in their old places. Without this, a drag
+    /// on a phone that was offline at launch would erase a customer's store
+    /// from their layout for good (2026-11-30).
+    public static func preservingUnknown(previous: [String], reordered: [String]) -> [String] {
+        let known = Set(reordered)
+        var result: [String] = []
+        var next = reordered.makeIterator()
+        var seen = Set<String>()
+        for id in previous {
+            if known.contains(id) {
+                // A known slot takes the next id of the new order
+                if let id = next.next() { result.append(id); seen.insert(id) }
+            } else if !seen.contains(id) {
+                result.append(id); seen.insert(id)
+            }
+        }
+        // New ids (more known than before) follow at the end
+        while let id = next.next() {
+            if !seen.contains(id) { result.append(id); seen.insert(id) }
+        }
+        return result
+    }
+}
+
+/// Stacks store widgets into "My Stores" (2026-11-30): with two or more
+/// store widgets on and not promoted to their own card, the tab shows one
+/// "My Stores" card in their place, so ten stores never push everything
+/// else off the screen. One store, or a promoted one, is a normal card.
+public enum StoreStackPlan {
+    /// The store ids that go inside the stack, in the user's order.
+    public static func stacked(prefs: WidgetPreferences, ordered: [FavWidgetDescriptor]) -> [String] {
+        ordered.filter { StoreWidgetIds.isStore($0.id) && prefs.isEnabled($0) && !prefs.isPromoted($0.id) }.map(\.id)
+    }
+
+    /// Whether the stack shows at all.
+    public static func isStacking(prefs: WidgetPreferences, ordered: [FavWidgetDescriptor]) -> Bool {
+        stacked(prefs: prefs, ordered: ordered).count >= 2
+    }
+
+    /// The tab's visible list with the stack applied: stacked stores out,
+    /// "My Stores" in where it sits in the order. Without a stack, the
+    /// "My Stores" entry itself is hidden.
+    public static func apply(prefs: WidgetPreferences, ordered: [FavWidgetDescriptor]) -> [FavWidgetDescriptor] {
+        let enabled = ordered.filter { prefs.isEnabled($0) }
+        let stack = Set(stacked(prefs: prefs, ordered: ordered))
+        guard stack.count >= 2 else { return enabled.filter { $0.id != StoreWidgetIds.myStores } }
+        return enabled.filter { !stack.contains($0.id) }
     }
 }
 

@@ -269,6 +269,15 @@ public protocol FavWidgetHost: AnyObject {
     /// Makes the phone's alarms exactly `alarms`: sets or replaces each one
     /// (same id = same alarm) and cancels any it set before that's missing.
     func syncAlarms(_ alarms: [WidgetAlarmSpec]) async throws
+
+    // MARK: App-icon shortcuts (contract 0.66.0, store widgets)
+
+    /// Whether this widget is in the app icon's press-and-hold menu.
+    func isPinnedToAppIcon(widgetId: String) -> Bool
+    /// Puts the widget in the app icon's menu (the same as the pin button on
+    /// its page, including the "which one goes?" prompt when the menu is
+    /// full). `completion` gets whether it ended up pinned.
+    func pinToAppIcon(widgetId: String, title: String, completion: @escaping (Bool) -> Void)
 }
 
 /// Alarm permission as a widget needs to know it.
@@ -305,6 +314,8 @@ public enum WidgetNotificationPermission: String, Sendable {
 }
 
 public extension FavWidgetHost {
+    func isPinnedToAppIcon(widgetId: String) -> Bool { false }
+    func pinToAppIcon(widgetId: String, title: String, completion: @escaping (Bool) -> Void) { completion(false) }
     func presentPremiumPaywall(reason: String) {}
     func saveVideoToPhotos(_ file: URL) async throws {
         throw WidgetAPIError(status: 501, message: "Saving videos isn't available")

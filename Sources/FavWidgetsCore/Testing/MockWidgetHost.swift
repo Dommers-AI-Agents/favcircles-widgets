@@ -94,6 +94,14 @@ public final class MockWidgetHost: FavWidgetHost, @unchecked Sendable {
         return .completed
     }
 
+    /// Widgets pinned to the app icon's menu.
+    public var appIconPins: Set<String> = []
+    public func isPinnedToAppIcon(widgetId: String) -> Bool { appIconPins.contains(widgetId) }
+    public func pinToAppIcon(widgetId: String, title: String, completion: @escaping (Bool) -> Void) {
+        appIconPins.insert(widgetId)
+        completion(true)
+    }
+
     /// Scripted API responses keyed by "METHOD path"; unscripted calls throw 404.
     public var apiResponses: [String: Data] = [:]
     public private(set) var apiRequests: [WidgetAPIRequest] = []

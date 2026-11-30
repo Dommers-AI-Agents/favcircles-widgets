@@ -202,6 +202,20 @@ public final class WidgetContext: ObservableObject {
         withTransaction(transaction, show)
     }
 
+    /// The host sets this before `openFullView` when the page was opened
+    /// from the app icon's press-and-hold menu (store widgets mark their
+    /// "hold the icon" step done). The page reads and clears it.
+    public var launchedFromAppIcon = false
+
+    /// Set by the tab: opens another widget's page ("My Stores" → a store).
+    public var openWidget: (String) -> Void = { _ in }
+    /// Set by the tab: the account's dismissed-hint keys.
+    public var hasSeenHint: (String) -> Bool = { _ in false }
+    public var markHintSeen: (String) -> Void = { _ in }
+    /// Set by the tab for store widgets: the store directory (add/remove,
+    /// promote to its own card).
+    public var stores: StoreWidgetDirectory?
+
     public init(host: FavWidgetHost, theme: WidgetTheme, descriptor: FavWidgetDescriptor, cache: WidgetStateCache, calendar: Calendar = .current) {
         self.host = host
         self.theme = theme

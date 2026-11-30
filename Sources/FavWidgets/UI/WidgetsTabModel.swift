@@ -7,7 +7,13 @@ import FavWidgetsCore
 public final class WidgetsTabModel: ObservableObject {
     public let host: FavWidgetHost
     public let theme: WidgetTheme
-    public let widgets: [any FavWidget]
+    /// The registry (or the injected list) plus the customer's store
+    /// widgets and, with two or more, "My Stores". Rebuilt when the store
+    /// list changes.
+    public private(set) var widgets: [any FavWidget]
+    private let baseWidgets: [any FavWidget]
+    /// The store widgets this account added (2026-11-30).
+    public let stores: StoreWidgetDirectory
     public let cache: WidgetStateCache
     public let prefs: WidgetStateController<WidgetPreferences>
 
@@ -40,13 +46,66 @@ public final class WidgetsTabModel: ObservableObject {
     public init(host: FavWidgetHost, theme: WidgetTheme = .default, widgets: [any FavWidget]? = nil, calendar: Calendar = .current) {
         self.host = host
         self.theme = theme
-        self.widgets = widgets ?? FavWidgetRegistry.all
+        let base = widgets ?? FavWidgetRegistry.all
+        self.baseWidgets = base
+        let directory = StoreWidgetDirectory(host: host)
+        self.stores = directory
+        self.widgets = Self.combine(base: base, stores: directory.stores)
         self.calendar = calendar
         self.cache = WidgetStateCache(store: host.dataStore)
         self.prefs = cache.controller(WidgetPreferences.self, documentId: WidgetPreferences.documentId, schemaVersion: WidgetPreferences.schemaVersion)
         // Weather's places and units are the account's (2026-11-01); the
         // home header reads them too, so they load even with the card off
         FavWeather.shared.bind(cache.controller(WeatherPrefs.self, documentId: WeatherPrefs.documentId, schemaVersion: 1))
+        directory.onChange = { [weak self] in self?.rebuildWidgets() }
+        directory.isPromoted = { [weak self] id in self?.prefs.model.isPromoted(id) ?? false }
+        directory.setPromoted = { [weak self] id, promoted in self?.setPromoted(promoted, storeId: id) }
+        recomputeVisible()
+    }
+
+    static func combine(base: [any FavWidget], stores: [StoreWidgetSummary]) -> [any FavWidget] {
+        let known = Set(base.map(\.descriptor.id))
+        var result = base
+        result += stores.filter { !known.contains($0.widgetId) }.map { StoreWidget(summary: $0) as any FavWidget }
+        if stores.count >= 2, !known.contains(StoreWidgetIds.myStores) { result.append(MyStoresWidget()) }
+        return result
+    }
+
+    private func rebuildWidgets() {
+        widgets = Self.combine(base: baseWidgets, stores: stores.stores)
+        let ids = Set(descriptors.map(\.id))
+        for id in contexts.keys where !ids.contains(id) { contexts[id] = nil }
+        recomputeVisible()
+    }
+
+    /// The widget with this id, including store widgets.
+    public func widget(id: String) -> (any FavWidget)? {
+        widgets.first { $0.descriptor.id == id }
+    }
+
+    /// Makes `id` openable: a known widget is; an unknown `store-…` id is
+    /// added to the account first (its link, QR, page or a shortcut on a
+    /// phone that hasn't seen it yet). Returns whether it can open now.
+    public func resolveWidget(id: String) async -> Bool {
+        if widget(id: id) != nil {
+            if StoreWidgetIds.isStore(id), !stores.stores.contains(where: { $0.widgetId == id }) {
+                _ = try? await stores.add(id)
+            }
+            return true
+        }
+        guard StoreWidgetIds.isStore(id) else { return false }
+        do {
+            try await stores.add(id)
+        } catch {
+            return false
+        }
+        if !(widget(id: id).map { prefs.model.isEnabled($0.descriptor) } ?? false) { setEnabled(true, id: id) }
+        return widget(id: id) != nil
+    }
+
+    public func setPromoted(_ promoted: Bool, storeId: String) {
+        prefs.update { $0.setPromoted(promoted, storeId: storeId) }
+        host.track(WidgetAnalyticsEvent("store_widget_promoted", ["widget_id": storeId, "promoted": promoted ? "1" : "0"]))
         recomputeVisible()
     }
 
@@ -55,6 +114,13 @@ public final class WidgetsTabModel: ObservableObject {
     public func context(for descriptor: FavWidgetDescriptor) -> WidgetContext {
         if let existing = contexts[descriptor.id] { return existing }
         let context = WidgetContext(host: host, theme: theme, descriptor: descriptor, cache: cache, calendar: calendar)
+        context.stores = stores
+        context.hasSeenHint = { [weak self] key in self?.hasSeenHint(key) ?? false }
+        context.markHintSeen = { [weak self] key in self?.markHintSeen(key) }
+        context.openWidget = { [weak self] id in
+            guard let self, let target = self.widget(id: id) else { return }
+            self.context(for: target.descriptor).openFullView()
+        }
         context.openFullView = { [weak self] in
             guard let self, let widget = self.widgets.first(where: { $0.descriptor.id == descriptor.id }) else { return }
             self.onOpen(widget, context)
@@ -97,6 +163,8 @@ public final class WidgetsTabModel: ObservableObject {
             recomputeVisible()
         }
 
+        // The account's stores load alongside (a failure keeps the cached list)
+        Task { await self.stores.refresh() }
         let ids = shownHotIds()
         let batch = Task { try await self.fetchInChunks(ids) }
         cache.preloadGate = { _ = try? await batch.value }
@@ -118,6 +186,7 @@ public final class WidgetsTabModel: ObservableObject {
 
     public func refreshAll() async {
         loadError = nil
+        await stores.refresh()
         let ids = shownHotIds()
         do {
             let documents = try await fetchInChunks(ids)
@@ -186,7 +255,8 @@ public final class WidgetsTabModel: ObservableObject {
     // MARK: - Preferences
 
     public func recomputeVisible() {
-        visible = WidgetOrdering.visible(prefs: prefs.model, descriptors: descriptors)
+        // Two or more store widgets sit inside "My Stores" (StoreStackPlan)
+        visible = StoreStackPlan.apply(prefs: prefs.model, ordered: ordered)
     }
 
     public var ordered: [FavWidgetDescriptor] {
@@ -203,7 +273,8 @@ public final class WidgetsTabModel: ObservableObject {
     public func move(from source: IndexSet, to destination: Int) {
         var ids = ordered.map(\.id)
         ids.move(fromOffsets: source, toOffset: destination)
-        prefs.update { $0.order = ids }
+        // Ids this phone doesn't know right now keep their places
+        prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: ids) }
         recomputeVisible()
     }
 
@@ -211,7 +282,7 @@ public final class WidgetsTabModel: ObservableObject {
     public func moveVisible(from source: IndexSet, to destination: Int) {
         let next = WidgetOrdering.movingVisible(all: ordered.map(\.id), visibleIds: visible.map(\.id),
                                                 fromOffsets: source, toOffset: destination)
-        prefs.update { $0.order = next }
+        prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: next) }
         host.track(WidgetAnalyticsEvent("widget_reordered", [:]))
         recomputeVisible()
     }
