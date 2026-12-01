@@ -58,6 +58,23 @@ struct StoreWidgetTabTests {
         _ = MyStoresWidget().makeCardView(context: context)
     }
 
+    @Test func garageViewsBuild() {
+        let host = host()
+        let model = WidgetsTabModel(host: host)
+        let widget = StoreWidget(summary: StoreWidgetSummary(widgetId: "store-k", venueId: "v", title: "K", subtitle: "s"))
+        let context = model.context(for: widget.descriptor)
+        let garage = RiderGarageStore.shared(in: context)
+        var payload = StoreWidgetPayload(store: .init(widgetId: "store-k", venueId: "v", title: "K"))
+        payload.sections.garage = true; payload.sections.builds = true
+        _ = RiderGarageSection(context: context, payload: payload, garage: garage, sheet: .constant(nil)).body
+        _ = RiderBuildsSection(context: context, payload: payload, garage: garage, sheet: .constant(nil)).body
+        _ = RiderVehicleView(context: context, vehicleId: "x", payload: payload, garage: garage).body
+        _ = RiderBuildView(context: context, payload: payload, garage: garage, build: RiderBuild(id: "b")).body
+        _ = RiderVehicleEditor(context: context, garage: garage, vehicle: nil).body
+        _ = RiderModEditor(context: context, garage: garage, vehicleId: "x", mod: RiderMod(), payload: payload).body
+        _ = RiderRideEditor(context: context, garage: garage, ride: RiderRide(), payload: payload).body
+    }
+
     @Test func shareCardIsTheStoreNotTheCustomer() {
         var payload = StoreWidgetPayload(store: .init(widgetId: "store-k", title: "K"), installUrl: "https://api.favcircles.com/app/widget/store-k")
         payload.me.points = 999

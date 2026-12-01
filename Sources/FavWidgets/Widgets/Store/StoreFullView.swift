@@ -8,6 +8,8 @@ import FavWidgetsCore
 struct StoreFullView: View {
     let context: WidgetContext
     @ObservedObject var page: StorePageStore
+    @ObservedObject var garage: RiderGarageStore
+    @State private var garageSheet: GarageSheet?
     @State private var code = ""
     @State private var redeemLine: String?
     @State private var redeemError: String?
@@ -28,6 +30,12 @@ struct StoreFullView: View {
                 if let payload = page.payload {
                     if payload.sections.points { pointsCard(payload) }
                     if payload.sections.specials, !payload.specials.isEmpty { specialsSection(payload.specials) }
+                    if payload.sections.garage {
+                        RiderGarageSection(context: context, payload: payload, garage: garage, sheet: $garageSheet)
+                    }
+                    if payload.sections.builds {
+                        RiderBuildsSection(context: context, payload: payload, garage: garage, sheet: $garageSheet)
+                    }
                     if payload.sections.events, !payload.events.isEmpty { eventsSection(payload.events) }
                     quickActions(payload)
                     if payload.sections.redeem { redeemCard }
@@ -49,15 +57,49 @@ struct StoreFullView: View {
             .padding(16)
         }
         .background(theme.background.ignoresSafeArea())
-        .refreshable { await page.refresh(force: true) }
+        .refreshable {
+            await page.refresh(force: true)
+            await refreshGarage(force: true)
+        }
         .task {
             loadCoach()
             await page.refresh()
+            await refreshGarage(force: false)
+        }
+        .sheet(item: $garageSheet) { sheet in
+            if let payload = page.payload { garageSheetView(sheet, payload: payload) }
         }
         .sheet(isPresented: $showsHoldDemo) {
             StoreHoldDemoSheet(storeName: storeName, accent: context.accent, theme: theme) {
                 showsHoldDemo = false
             }
+        }
+    }
+
+    // MARK: - Garage
+
+    private func refreshGarage(force: Bool) async {
+        guard let sections = page.payload?.sections else { return }
+        if sections.garage { await garage.refresh(force: force) }
+        if sections.builds, force || !garage.wallLoaded { await garage.loadWall() }
+    }
+
+    @ViewBuilder
+    private func garageSheetView(_ sheet: GarageSheet, payload: StoreWidgetPayload) -> some View {
+        switch sheet {
+        case .addVehicle:
+            RiderVehicleEditor(context: context, garage: garage, vehicle: nil) { saved in
+                // Straight to the new vehicle's page, to log the build
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { garageSheet = .vehicle(saved.id) }
+            }
+        case .vehicle(let id):
+            RiderVehicleView(context: context, vehicleId: id, payload: payload, garage: garage)
+        case .logRide(let vehicleId):
+            RiderRideEditor(context: context, garage: garage,
+                            ride: RiderRide(vehicleId: vehicleId, date: RiderGarageCopy.day(Date(), calendar: context.calendar)),
+                            payload: payload)
+        case .build(let build):
+            RiderBuildView(context: context, payload: payload, garage: garage, build: build)
         }
     }
 

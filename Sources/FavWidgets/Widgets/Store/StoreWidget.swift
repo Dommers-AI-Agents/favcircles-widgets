@@ -19,7 +19,7 @@ public struct StoreWidget: FavWidget {
     }
 
     public func makeFullView(context: WidgetContext) -> AnyView {
-        AnyView(StoreFullView(context: context, page: StorePageStore.shared(in: context)))
+        AnyView(StoreFullView(context: context, page: StorePageStore.shared(in: context), garage: RiderGarageStore.shared(in: context)))
     }
 
     public func refresh(context: WidgetContext) async {

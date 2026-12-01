@@ -98,15 +98,21 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
         public var shop: Bool
         public var redeem: Bool
         public var alerts: Bool
+        /// The rider's garage: vehicles, build log, rides (2026-12-01; a store turns it on)
+        public var garage: Bool
+        /// The store's Rider Builds wall (a store turns it on)
+        public var builds: Bool
 
         public static let all = Sections(points: true, specials: true, events: true, shop: true, redeem: true, alerts: true)
 
-        public init(points: Bool, specials: Bool, events: Bool, shop: Bool, redeem: Bool, alerts: Bool) {
+        public init(points: Bool, specials: Bool, events: Bool, shop: Bool, redeem: Bool, alerts: Bool,
+                    garage: Bool = false, builds: Bool = false) {
             self.points = points; self.specials = specials; self.events = events
             self.shop = shop; self.redeem = redeem; self.alerts = alerts
+            self.garage = garage; self.builds = builds
         }
 
-        private enum CodingKeys: String, CodingKey { case points, specials, events, shop, redeem, alerts }
+        private enum CodingKeys: String, CodingKey { case points, specials, events, shop, redeem, alerts, garage, builds }
         // A section the server leaves out is on (older servers, partial configs)
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -116,6 +122,9 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
             shop = try c.decodeIfPresent(Bool.self, forKey: .shop) ?? true
             redeem = try c.decodeIfPresent(Bool.self, forKey: .redeem) ?? true
             alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? true
+            // These two are off unless the store turned them on
+            garage = try c.decodeIfPresent(Bool.self, forKey: .garage) ?? false
+            builds = try c.decodeIfPresent(Bool.self, forKey: .builds) ?? false
         }
     }
 
@@ -130,13 +139,16 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
         public var nextReward: NextReward?
         public var following: Bool
         public var alerts: Bool
+        /// The store's team (or a super-user): may hide builds from the wall
+        public var isTeam: Bool
 
-        public init(added: Bool = false, points: Int = 0, nextReward: NextReward? = nil, following: Bool = false, alerts: Bool = false) {
+        public init(added: Bool = false, points: Int = 0, nextReward: NextReward? = nil, following: Bool = false, alerts: Bool = false,
+                    isTeam: Bool = false) {
             self.added = added; self.points = points; self.nextReward = nextReward
-            self.following = following; self.alerts = alerts
+            self.following = following; self.alerts = alerts; self.isTeam = isTeam
         }
 
-        private enum CodingKeys: String, CodingKey { case added, points, nextReward, following, alerts }
+        private enum CodingKeys: String, CodingKey { case added, points, nextReward, following, alerts, isTeam }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             added = try c.decodeIfPresent(Bool.self, forKey: .added) ?? false
@@ -144,6 +156,7 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
             nextReward = try c.decodeIfPresent(NextReward.self, forKey: .nextReward)
             following = try c.decodeIfPresent(Bool.self, forKey: .following) ?? false
             alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? false
+            isTeam = try c.decodeIfPresent(Bool.self, forKey: .isTeam) ?? false
         }
     }
 
@@ -167,6 +180,14 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
     public struct ShopLink: Codable, Sendable, Equatable, Hashable {
         public var title: String
         public var url: String
+        public init(title: String, url: String) { self.title = title; self.url = url }
+    }
+
+    /// A place the store suggests for logging a ride (its "places to ride" circle)
+    public struct RideSpot: Codable, Sendable, Equatable, Hashable {
+        public var title: String
+        public var globalPlaceId: String?
+        public init(title: String, globalPlaceId: String? = nil) { self.title = title; self.globalPlaceId = globalPlaceId }
     }
 
     public var store: Store
@@ -176,13 +197,15 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
     public var events: [Event]
     public var shop: [ShopLink]
     public var installUrl: String?
+    public var rideSpots: [RideSpot]
 
-    private enum CodingKeys: String, CodingKey { case store, sections, me, specials, events, shop, installUrl }
+    private enum CodingKeys: String, CodingKey { case store, sections, me, specials, events, shop, installUrl, rideSpots }
 
     public init(store: Store, sections: Sections = .all, me: Me = Me(), specials: [Special] = [], events: [Event] = [],
-                shop: [ShopLink] = [], installUrl: String? = nil) {
+                shop: [ShopLink] = [], installUrl: String? = nil, rideSpots: [RideSpot] = []) {
         self.store = store; self.sections = sections; self.me = me
         self.specials = specials; self.events = events; self.shop = shop; self.installUrl = installUrl
+        self.rideSpots = rideSpots
     }
 
     public init(from decoder: Decoder) throws {
@@ -194,6 +217,7 @@ public struct StoreWidgetPayload: Codable, Sendable, Equatable {
         events = try c.decodeIfPresent([Event].self, forKey: .events) ?? []
         shop = try c.decodeIfPresent([ShopLink].self, forKey: .shop) ?? []
         installUrl = try c.decodeIfPresent(String.self, forKey: .installUrl)
+        rideSpots = try c.decodeIfPresent([RideSpot].self, forKey: .rideSpots) ?? []
     }
 
     /// The link that installs this store's widget (the store's page).
