@@ -75,6 +75,12 @@ public final class WidgetsTabModel: ObservableObject {
         widgets = Self.combine(base: baseWidgets, stores: stores.stores)
         let ids = Set(descriptors.map(\.id))
         for id in contexts.keys where !ids.contains(id) { contexts[id] = nil }
+        // A renamed store (or recolored one) shows its new details on screens already open
+        for widget in widgets {
+            if let context = contexts[widget.descriptor.id], context.descriptor != widget.descriptor {
+                context.descriptor = widget.descriptor
+            }
+        }
         recomputeVisible()
     }
 
@@ -112,7 +118,10 @@ public final class WidgetsTabModel: ObservableObject {
     public var descriptors: [FavWidgetDescriptor] { widgets.map(\.descriptor) }
 
     public func context(for descriptor: FavWidgetDescriptor) -> WidgetContext {
-        if let existing = contexts[descriptor.id] { return existing }
+        if let existing = contexts[descriptor.id] {
+            if existing.descriptor != descriptor { existing.descriptor = descriptor }
+            return existing
+        }
         let context = WidgetContext(host: host, theme: theme, descriptor: descriptor, cache: cache, calendar: calendar)
         context.stores = stores
         context.hasSeenHint = { [weak self] key in self?.hasSeenHint(key) ?? false }

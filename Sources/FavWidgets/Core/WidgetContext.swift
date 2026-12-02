@@ -76,7 +76,10 @@ public struct WidgetLaunchPhoto {
 public final class WidgetContext: ObservableObject {
     public let host: FavWidgetHost
     public let theme: WidgetTheme
-    public let descriptor: FavWidgetDescriptor
+    /// Updated in place when the widget's details change (a store renamed
+    /// itself, 2026-12-01: "i changed the store name to KnightATV but the
+    /// widget name didn't change"); the id never changes.
+    @Published public internal(set) var descriptor: FavWidgetDescriptor
     public let calendar: Calendar
     let cache: WidgetStateCache
 

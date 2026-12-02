@@ -26,6 +26,20 @@ struct StoreWidgetTabTests {
         #expect(StoreWidgetDirectory.cachedDescriptors(userId: host.currentUserId).map(\.id) == ["store-knightatv"])
     }
 
+    @Test func aRenamedStoreRenamesItsOpenContext() async {
+        let host = host()
+        defer { StoreWidgetDirectory.clearCache(userId: host.currentUserId) }
+        host.apiResponses["POST widgets/stores/store-k/add"] = Data(#"{"store":{"widgetId":"store-k","venueId":"v","title":"Sgroi Innovations - KnightATV"}}"#.utf8)
+        let model = WidgetsTabModel(host: host)
+        _ = await model.resolveWidget(id: "store-k")
+        let context = model.context(for: try! #require(model.widget(id: "store-k")).descriptor)
+        #expect(context.descriptor.title == "Sgroi Innovations - KnightATV")
+        host.apiResponses["GET widgets/stores/mine"] = Data(#"{"stores":[{"widgetId":"store-k","venueId":"v","title":"KnightATV"}]}"#.utf8)
+        await model.stores.refresh()
+        #expect(context.descriptor.title == "KnightATV")
+        #expect(model.widget(id: "store-k")?.descriptor.title == "KnightATV")
+    }
+
     @Test func unknownNonStoreIdDoesNotResolve() async {
         let model = WidgetsTabModel(host: host())
         #expect(await model.resolveWidget(id: "nope") == false)
