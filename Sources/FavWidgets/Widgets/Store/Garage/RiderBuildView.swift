@@ -108,10 +108,10 @@ struct RiderBuildView: View {
         } message: {
             Text("You won't see each other's builds, posts or profiles anywhere in FavCircles.")
         }
-        .confirmationDialog("Take this build off \(storeName)'s wall?", isPresented: $confirmHide, titleVisibility: .visible) {
-            Button("Hide from our wall", role: .destructive) { hide() }
+        .confirmationDialog("Remove this build from \(storeName)'s Rider builds?", isPresented: $confirmHide, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { hide() }
         } message: {
-            Text("It stays in the rider's garage. It won't come back to your wall.")
+            Text("It stays in the rider's garage and won't come back here.")
         }
     }
 
@@ -133,7 +133,7 @@ struct RiderBuildView: View {
         Menu {
             Button { shareOut() } label: { Label("Share", systemImage: "square.and.arrow.up") }
             if payload.me.isTeam {
-                Button(role: .destructive) { confirmHide = true } label: { Label("Hide from our wall", systemImage: "eye.slash") }
+                Button(role: .destructive) { confirmHide = true } label: { Label("Remove from Rider builds", systemImage: "eye.slash") }
             }
             if !build.isMine {
                 Button(role: .destructive) { confirmReport = true } label: { Label("Report", systemImage: "flag") }
@@ -175,6 +175,6 @@ struct RiderBuildView: View {
     }
 
     private func hide() {
-        run("Couldn't hide it", { try await garage.hide(buildId: build.id) })
+        run("Couldn't remove it", { try await garage.hide(buildId: build.id) })
     }
 }

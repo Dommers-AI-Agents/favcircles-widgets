@@ -110,7 +110,7 @@ struct RiderVehicleView: View {
                 .tint(context.accent)
                 .disabled(busy)
                 if garage.hiddenByStore.contains(vehicle.id) {
-                    Text("\(storeName) took this build off their wall.").font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+                    Text("\(storeName) removed this build from their Rider builds.").font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
                 }
                 Button { shareOut(vehicle) } label: {
                     Label("Share this build", systemImage: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
