@@ -6,6 +6,8 @@ public struct WidgetsTabRootView: View {
     @ObservedObject var model: WidgetsTabModel
     /// Filters the cards by name (Wes, 2026-10-08)
     @State private var query = ""
+    /// The tile being dragged to a new spot (tile view reordering)
+    @State private var draggingTile: String?
 
     public init(model: WidgetsTabModel) {
         self.model = model
@@ -35,7 +37,9 @@ public struct WidgetsTabRootView: View {
                         }
                         if model.layout == .tiles {
                             // Tiles (Wes, 2026-11-20): a grid so more widgets fit
-                            // on one screen. Reordering stays in the list view.
+                            // on one screen. Press, hold and drag a tile to move
+                            // it (2026-12-01); the List's own reordering can't
+                            // reach inside one row, so the grid does its own.
                             tileGrid
                                 .moveDisabled(true)
                         } else {
@@ -171,6 +175,7 @@ public struct WidgetsTabRootView: View {
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(model.visible) { descriptor in
                 Button {
+                    draggingTile = nil
                     let context = model.context(for: descriptor)
                     context.track("widget_opened", ["from": "tile"])
                     context.openFullView()
@@ -196,10 +201,66 @@ public struct WidgetsTabRootView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .opacity(draggingTile == descriptor.id ? 0.35 : 1)
+                .onDrag {
+                    draggingTile = descriptor.id
+                    model.host.haptic(.light)
+                    return NSItemProvider(object: descriptor.id as NSString)
+                }
+                .onDrop(of: [.text], delegate: WidgetTileDropDelegate(targetId: descriptor.id, dragging: $draggingTile, model: model))
                 .accessibilityLabel(descriptor.title)
-                .accessibilityHint("Opens the widget")
+                .accessibilityHint("Opens the widget. Press and hold, then drag to move it.")
+                .accessibilityActions {
+                    Button("Move earlier") { moveTile(descriptor.id, by: -1) }
+                    Button("Move later") { moveTile(descriptor.id, by: 1) }
+                }
             }
         }
+        // A tile dropped between tiles or on the grid's edge still ends the drag
+        .onDrop(of: [.text], delegate: WidgetTileDropDelegate(targetId: nil, dragging: $draggingTile, model: model))
+        // A drag let go outside the grid never drops: don't leave its tile dimmed
+        .onAppear { draggingTile = nil }
+        .onChange(of: draggingTile) { id in
+            guard let id else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                if draggingTile == id { draggingTile = nil }
+            }
+        }
+    }
+
+    /// VoiceOver: "Move earlier" / "Move later" on a tile.
+    private func moveTile(_ id: String, by step: Int) {
+        guard let i = model.visible.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + step
+        guard model.visible.indices.contains(j) else { return }
+        model.moveVisible(id: id, over: model.visible[j].id)
+        model.finishTileReorder()
+    }
+}
+
+/// Moves the dragged tile into the spot of the tile it's over, live, so the
+/// grid makes room as the finger moves. Dropping saves (the order is
+/// already saved step by step) and counts one reorder.
+struct WidgetTileDropDelegate: DropDelegate {
+    let targetId: String?
+    @Binding var dragging: String?
+    let model: WidgetsTabModel
+
+    func dropEntered(info: DropInfo) {
+        guard let targetId, let dragging, dragging != targetId else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            model.moveVisible(id: dragging, over: targetId)
+        }
+        model.host.haptic(.light)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard dragging != nil else { return false }
+        dragging = nil
+        model.finishTileReorder()
+        return true
     }
 }
 

@@ -40,6 +40,24 @@ struct StoreWidgetTabTests {
         #expect(model.widget(id: "store-k")?.descriptor.title == "KnightATV")
     }
 
+    @Test func tileDragTakesTheSpotItIsDraggedOver() {
+        let model = WidgetsTabModel(host: host())
+        let ids = model.visible.map(\.id)
+        guard ids.count >= 3 else { return }
+        // Forward: the first tile onto the third takes the third's spot
+        model.moveVisible(id: ids[0], over: ids[2])
+        #expect(Array(model.visible.map(\.id).prefix(3)) == [ids[1], ids[2], ids[0]])
+        // Back: and onto the first spot again
+        model.moveVisible(id: ids[0], over: ids[1])
+        #expect(Array(model.visible.map(\.id).prefix(3)) == [ids[0], ids[1], ids[2]])
+        // Onto itself or an unknown id: nothing moves
+        model.moveVisible(id: ids[0], over: ids[0])
+        model.moveVisible(id: "nope", over: ids[1])
+        #expect(model.visible.map(\.id) == ids)
+        // The list view sees the same order
+        #expect(model.ordered.filter { ids.contains($0.id) }.map(\.id) == ids)
+    }
+
     @Test func unknownNonStoreIdDoesNotResolve() async {
         let model = WidgetsTabModel(host: host())
         #expect(await model.resolveWidget(id: "nope") == false)

@@ -296,6 +296,25 @@ public final class WidgetsTabModel: ObservableObject {
         recomputeVisible()
     }
 
+    /// Tile drag (Wes, 2026-12-01: "why can't i drag and drop to reorder the
+    /// widgets in the tile view?"): puts `id` where `targetId` is now, the
+    /// way a Home Screen icon takes the spot it's dragged over. Same saved
+    /// order as the list view.
+    public func moveVisible(id: String, over targetId: String) {
+        guard id != targetId,
+              let from = visible.firstIndex(where: { $0.id == id }),
+              let to = visible.firstIndex(where: { $0.id == targetId }) else { return }
+        let next = WidgetOrdering.movingVisible(all: ordered.map(\.id), visibleIds: visible.map(\.id),
+                                                fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: next) }
+        recomputeVisible()
+    }
+
+    /// One analytics event per finished tile drag (not one per tile passed over).
+    public func finishTileReorder() {
+        host.track(WidgetAnalyticsEvent("widget_reordered", ["from": "tiles"]))
+    }
+
     /// List or tiles (Wes, 2026-11-20); saved with the ordering, so it follows the account.
     public var layout: WidgetTabLayout { prefs.model.tabLayout }
 
