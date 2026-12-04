@@ -1,7 +1,7 @@
 import Foundation
 
 /// A topic someone can ask for their quotes from.
-public struct QuoteCategory: Decodable, Equatable, Identifiable, Sendable {
+public struct QuoteCategory: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var label: String
     public var blurb: String
@@ -116,7 +116,7 @@ public struct QuoteSettingsResponse: Decodable, Equatable, Sendable {
 }
 
 /// One card in the quote reel.
-public struct QuoteReelItem: Decodable, Equatable, Identifiable, Sendable {
+public struct QuoteReelItem: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var text: String
     public var author: String?
@@ -162,5 +162,43 @@ public struct QuoteFeedResponse: Decodable, Equatable, Sendable {
         start = try c.decodeIfPresent(String.self, forKey: .start)
         categories = try c.decodeIfPresent([QuoteCategory].self, forKey: .categories) ?? []
         quotes = try c.decodeIfPresent([QuoteReelItem].self, forKey: .quotes) ?? []
+    }
+}
+
+/// What the reel shows before its feed request comes back, so a tapped
+/// quote push opens on the quote instead of a spinner (Wes, 2026-12-04:
+/// "why is taking so long for the quote of the day to load").
+///
+/// - `preview` is the quote from the push itself (text and author, no
+///   categories), when the host has it.
+/// - `cached` is the last feed this device loaded.
+public enum QuoteReelSeed {
+    /// The pages to show at once: the tapped quote first (from the cache when
+    /// it's there, it has the categories and context, else the preview), then
+    /// the rest of the cache. Empty when there is nothing to show yet.
+    public static func initial(startId: String?, preview: QuoteReelItem?, cached: [QuoteReelItem]) -> [QuoteReelItem] {
+        let startId = startId ?? preview?.id
+        let start = cached.first(where: { $0.id == startId }) ?? preview.flatMap { $0.id == startId ? $0 : nil }
+        let rest = cached.filter { $0.id != start?.id }
+        return (start.map { [$0] } ?? []) + rest
+    }
+
+    /// The page to show after the list changes: the one the person is on,
+    /// found by id, so a feed landing under them doesn't move them.
+    public static func selection(in quotes: [QuoteReelItem], keeping id: String?, fallback: String?) -> Int {
+        if let id, let index = quotes.firstIndex(where: { $0.id == id }) { return index }
+        if let fallback, let index = quotes.firstIndex(where: { $0.id == fallback }) { return index }
+        return 0
+    }
+}
+
+/// The last quote feed this device loaded, kept so the reel opens at once.
+public struct QuoteReelCache: Codable, Equatable, Sendable {
+    public var quotes: [QuoteReelItem]
+    public var categories: [QuoteCategory]
+
+    public init(quotes: [QuoteReelItem], categories: [QuoteCategory]) {
+        self.quotes = quotes
+        self.categories = categories
     }
 }

@@ -16,11 +16,26 @@ struct QuotesReelView: View {
     let startId: String?
     let onClose: () -> Void
 
-    @State private var quotes: [QuoteReelItem] = []
-    @State private var selection: Int = 0
-    @State private var isLoading = true
+    @State private var quotes: [QuoteReelItem]
+    @State private var selection: Int
+    @State private var isLoading: Bool
     @State private var loadError: String?
-    @State private var categories: [String: String] = [:]
+    @State private var categories: [String: String]
+
+    /// `preview` is the tapped push's own quote. With it, or with the last
+    /// feed this device loaded, the reel opens on the quote at once and the
+    /// fresh feed fills in behind it.
+    init(context: WidgetContext, startId: String?, preview: QuoteReelItem? = nil, onClose: @escaping () -> Void) {
+        self.context = context
+        self.startId = startId ?? preview?.id
+        self.onClose = onClose
+        let cache = QuoteReelCacheStore.load()
+        let seeded = QuoteReelSeed.initial(startId: startId, preview: preview, cached: cache?.quotes ?? [])
+        _quotes = State(initialValue: seeded)
+        _selection = State(initialValue: QuoteReelSeed.selection(in: seeded, keeping: nil, fallback: startId ?? preview?.id))
+        _isLoading = State(initialValue: seeded.isEmpty)
+        _categories = State(initialValue: Dictionary((cache?.categories ?? []).map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a }))
+    }
 
     var body: some View {
         ZStack {
@@ -166,21 +181,27 @@ struct QuotesReelView: View {
     // MARK: - Data
 
     private func load() async {
-        isLoading = true
+        // Already showing the seeded quote: refresh quietly behind it
+        let seeded = !quotes.isEmpty
+        if !seeded { isLoading = true }
+        if seeded, let first = quotes[safe: selection] {
+            context.track("quote_reel_opened", ["quote_id": first.id])
+        }
         loadError = nil
         do {
             let response = try await QuotesAPI.feed(context: context, start: startId)
+            // Stay on the page the person is reading, found by id
+            let showing = seeded ? quotes[safe: selection]?.id : nil
             quotes = response.quotes
-            categories = Dictionary(uniqueKeysWithValues: response.categories.map { ($0.id, $0.label) })
-            // The server puts the tapped quote first when it still exists, so
-            // opening at 0 is right; finding it by id keeps that true if the
-            // ordering contract ever changes.
-            selection = startId.flatMap { id in quotes.firstIndex(where: { $0.id == id }) } ?? 0
-            if let first = quotes[safe: selection] {
+            categories = Dictionary(response.categories.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
+            selection = QuoteReelSeed.selection(in: quotes, keeping: showing, fallback: startId)
+            QuoteReelCacheStore.save(QuoteReelCache(quotes: response.quotes, categories: response.categories))
+            if !seeded, let first = quotes[safe: selection] {
                 context.track("quote_reel_opened", ["quote_id": first.id])
             }
         } catch {
-            loadError = "Couldn't load quotes. Check your connection."
+            // A seeded reel keeps what it shows; only an empty one says so
+            if !seeded { loadError = "Couldn't load quotes. Check your connection." }
         }
         isLoading = false
     }
@@ -218,5 +239,29 @@ extension View {
 public enum QuoteReelScreen {
     public static func view(context: WidgetContext, startId: String?, onClose: @escaping () -> Void) -> AnyView {
         AnyView(QuotesReelView(context: context, startId: startId, onClose: onClose))
+    }
+
+    /// From a tapped quote push: `text` and `author` are the push's own, so
+    /// the quote shows before the feed request comes back.
+    public static func view(context: WidgetContext, startId: String, text: String?, author: String?,
+                            onClose: @escaping () -> Void) -> AnyView {
+        let preview = text.flatMap { $0.isEmpty ? nil : QuoteReelItem(id: startId, text: $0, author: author) }
+        return AnyView(QuotesReelView(context: context, startId: startId, preview: preview, onClose: onClose))
+    }
+}
+
+/// The last quote feed, on this device. Quotes are the same for everyone,
+/// so one copy serves every account.
+enum QuoteReelCacheStore {
+    private static let key = "favwidgets.quotes.reelCache.v1"
+
+    static func load(_ defaults: UserDefaults = .standard) -> QuoteReelCache? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(QuoteReelCache.self, from: data)
+    }
+
+    static func save(_ cache: QuoteReelCache, _ defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(cache) else { return }
+        defaults.set(data, forKey: key)
     }
 }

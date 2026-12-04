@@ -104,11 +104,19 @@ public final class MockWidgetHost: FavWidgetHost, @unchecked Sendable {
 
     /// Scripted API responses keyed by "METHOD path"; unscripted calls throw 404.
     public var apiResponses: [String: Data] = [:]
-    public private(set) var apiRequests: [WidgetAPIRequest] = []
+    /// Pages load several endpoints at once (Fridge Mail's details), so the
+    /// record is locked: an unguarded append from parallel tasks crashed the
+    /// test run now and then (SIGSEGV in Array.append, 2026-12-04).
+    private let apiLock = NSLock()
+    private var _apiRequests: [WidgetAPIRequest] = []
+    public var apiRequests: [WidgetAPIRequest] { apiLock.withLock { _apiRequests } }
 
     public func request(_ request: WidgetAPIRequest) async throws -> Data {
-        apiRequests.append(request)
-        if let data = apiResponses["\(request.method.rawValue) \(request.path)"] { return data }
+        let data: Data? = apiLock.withLock {
+            _apiRequests.append(request)
+            return apiResponses["\(request.method.rawValue) \(request.path)"]
+        }
+        if let data { return data }
         throw WidgetAPIError(status: 404, message: "No scripted response for \(request.method.rawValue) \(request.path)")
     }
 }
