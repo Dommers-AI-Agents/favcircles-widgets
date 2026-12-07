@@ -6,12 +6,15 @@ import FavWidgetsCore
 struct BrewsBeerView: View {
     let context: WidgetContext
     @ObservedObject var state: WidgetStateController<BrewsSettings>
+    let journal: BrewsJournal
     let beerId: String
     let fallbackName: String
     var tap: BrewTap?
 
     @State private var response: BrewBeerResponse?
     @State private var error: String?
+    @State private var network: BrewBeerRatingsResponse?
+    @State private var rating = false
 
     private var beer: BrewBeer? { response?.beer }
     private var styleInfo: BeerStyle? { beer?.styleInfo ?? tap?.styleInfo }
@@ -26,6 +29,8 @@ struct BrewsBeerView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
+                WidgetUI.primaryButton(myEntry == nil ? "Rate it" : "Rated \(myEntry!.score) · rate again", color: context.accent) { rating = true }
+                if let network, !network.ratings.isEmpty { networkSection(network) }
                 if let response, !response.onTapAt.isEmpty { whereOnTap(response.onTapAt) }
                 if let styleInfo {
                     NavigationLink {
@@ -51,9 +56,54 @@ struct BrewsBeerView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { wantButton }
         }
+        .sheet(isPresented: $rating, onDismiss: { Task { await loadNetwork() } }) {
+            BrewsAddSheet(context: context, state: state, journal: journal,
+                          prefill: beer ?? BrewBeer(id: beerId, name: tap?.name ?? fallbackName, brewery: tap?.brewery, style: tap?.style,
+                                                    category: tap?.category, abv: tap?.abv))
+        }
+        .task { await loadNetwork() }
         .task {
             guard response == nil else { return }
             do { response = try await BrewsAPI.beer(context: context, id: beerId) } catch { if let text = WidgetErrorText.message(for: error) { self.error = text } }
+        }
+    }
+
+    private var myEntry: BrewEntry? { journal.entries.first { $0.beerId == beerId } }
+
+    private func loadNetwork() async {
+        if let fresh = try? await BrewsAPI.beerRatings(context: context, beerId: beerId) { network = fresh }
+    }
+
+    /// What people you know thought, and their average.
+    private func networkSection(_ network: BrewBeerRatingsResponse) -> some View {
+        let theme = context.theme
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                WidgetUI.header("Your network", theme: theme)
+                Spacer()
+                if let avg = network.networkAverage {
+                    Text("avg \(avg) · \(network.networkCount) \(network.networkCount == 1 ? "rating" : "ratings")")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
+                }
+            }
+            ForEach(network.ratings.prefix(10)) { row in
+                NavigationLink {
+                    BrewsRatingView(context: context, state: state, journal: journal, row: row)
+                } label: {
+                    HStack(spacing: 10) {
+                        BrewAvatar(url: row.avatarUrl, name: row.userName, size: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(row.isMine ? "You" : row.userName).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.label)
+                            Text(row.notes ?? row.place.map { "at \($0.name)" } ?? BrewTime.ago(row.createdAt))
+                                .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        ScoreBadge(score: row.score)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

@@ -73,7 +73,7 @@ public struct BeerStyle: Identifiable, Hashable, Sendable {
 
     public var abvText: String { "\(Self.fmt(abv.lowerBound))–\(Self.fmt(abv.upperBound))% ABV" }
     public var ibuText: String { "\(ibu.lowerBound)–\(ibu.upperBound) IBU" }
-    static func fmt(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
+    public static func fmt(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
 }
 
 public enum BeerStyleLibrary {

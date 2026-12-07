@@ -157,4 +157,81 @@ struct BrewsTests {
         #expect(BrewTapFilter.menus(in: taps) == ["Local (1st Floor)", "International (2nd Floor)"])
         #expect(BrewTapFilter.families(in: taps).first == .ipa)
     }
+
+    private func entry(_ beer: String, style: String, overall: Double, daysAgo: Double = 0, brewery: String = "B") -> BrewEntry {
+        BrewEntry(beerId: beer, name: beer, brewery: brewery, style: style, abv: 6, aspects: BeerAspects(overall: overall), notes: nil,
+                  audience: .followers, place: nil, createdAt: Date(timeIntervalSince1970: 1_800_000_000 - daysAgo * 86_400))
+    }
+
+    @Test func statsCountBeersOnceAndRankStyles() {
+        let entries = [
+            entry("hazy1", style: "IPA - New England / Hazy", overall: 5),
+            entry("hazy1", style: "IPA - New England / Hazy", overall: 4, daysAgo: 3),
+            entry("stout", style: "Stout - Milk / Sweet", overall: 3, brewery: "C"),
+            entry("pils", style: "Pilsner - German", overall: 4.5)
+        ]
+        let stats = BrewStats.of(entries)
+        #expect(stats.count == 4)
+        #expect(stats.uniqueBeers == 3)
+        #expect(stats.breweries == 2)
+        #expect(stats.topBeers.first?.beerId == "hazy1")
+        #expect(stats.topBeers.first?.score == 100)   // the latest rating of a beer counts
+        #expect(stats.topStyles.first?.style.id == "hazy-ipa")
+        #expect(BrewStats.likedStyleIds(entries) == ["hazy-ipa", "pilsner-german"])
+        #expect(BrewStats.of([]).averageScore == nil)
+    }
+
+    @Test func tryNextSuggestsUntriedSimilarStylesWithTaps() {
+        let entries = [entry("hazy1", style: "IPA - New England / Hazy", overall: 5)]
+        let taps = [
+            BrewTap(beerId: "dh", name: "Double Haze", style: "IPA - Imperial / Double New England / Hazy"),
+            BrewTap(beerId: "hazy1", name: "Hazy One", style: "IPA - New England / Hazy")
+        ]
+        let picks = TryNextPicker.suggestions(entries: entries, taps: taps)
+        #expect(picks.first?.style.id == "double-hazy")
+        #expect(picks.first?.because.id == "hazy-ipa")
+        #expect(picks.first?.onTap.map(\.beerId) == ["dh"])
+        #expect(!picks.contains { $0.style.id == "hazy-ipa" })
+        #expect(TryNextPicker.suggestions(entries: [], taps: taps).isEmpty)
+    }
+
+    @Test func monthMergeKeepsEveryEntryAndTheNewerEdit() {
+        var a = entry("x", style: "Kölsch", overall: 3)
+        a.syncedAt = Date(timeIntervalSince1970: 100)
+        var b = a
+        b.aspects = BeerAspects(overall: 5)
+        b.syncedAt = Date(timeIntervalSince1970: 200)
+        let other = entry("y", style: "Kölsch", overall: 4)
+        let merged = BrewsMonth.merge(local: BrewsMonth(entries: [a]), remote: BrewsMonth(entries: [b, other]))
+        #expect(merged.entries.count == 2)
+        #expect(merged.entries.first { $0.beerId == "x" }?.aspects.overall == 5)
+        var unsynced = a
+        unsynced.syncedAt = nil
+        unsynced.aspects = BeerAspects(overall: 1)
+        #expect(BrewsMonth.merge(local: BrewsMonth(entries: [unsynced]), remote: BrewsMonth(entries: [b])).entries.first?.aspects.overall == 1)
+    }
+
+    @Test func uploadBodyCarriesOnlyWhatIsSet() {
+        var e = entry("x", style: "Kölsch", overall: 4)
+        e.aspects.taste = 4.5
+        e.place = WidgetPlaceRef(id: "gp", name: "CBG", city: "Charlotte")
+        let body = e.uploadBody { _ in "T" }
+        #expect((body["aspects"] as? [String: Double]) == ["overall": 4, "taste": 4.5])
+        #expect(body["notes"] == nil)
+        #expect((body["place"] as? [String: String])?["id"] == "gp")
+        #expect(body["audience"] as? String == "followers")
+    }
+
+    @Test func socialRowsDecode() throws {
+        let json = """
+        {"ratings":[{"ratingId":"u_e","userId":"u","userName":"Sam","avatarUrl":null,"mine":false,
+        "beer":{"id":"b","name":"Gaelic Ale","brewery":"Highland","style":"Red Ale - American Amber / Red","abv":5.5},
+        "aspects":{"overall":4.5},"score":90,"notes":null,"place":{"globalPlaceId":"gp","name":"CBG","city":null},
+        "createdAt":"2026-12-07T18:00:54.022Z","cheersCount":2,"commentsCount":0,"cheered":true}],"hasMore":false,"next":null}
+        """
+        let feed = try WidgetJSON.decode(BrewFeedResponse.self, from: Data(json.utf8))
+        #expect(feed.ratings.first?.beer.styleInfo?.id == "amber-ale")
+        #expect(feed.ratings.first?.band == .excellent)
+        #expect(BrewTime.ago("2026-12-07T18:00:54.022Z", now: BrewTime.parse("2026-12-07T20:01:00Z")!) == "2h")
+    }
 }

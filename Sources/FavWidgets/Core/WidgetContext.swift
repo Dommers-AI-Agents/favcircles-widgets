@@ -112,6 +112,8 @@ public final class WidgetContext: ObservableObject {
     /// in the activity feed). The Workouts page reads and clears it on
     /// appear and opens the post, where the viewer can copy it as a routine.
     public var launchWorkoutPostId: String?
+    /// Brew Journal: a rating to open (a cheer or comment push).
+    public var launchBrewsRatingId: String?
 
     /// A drink the host wants shown (a friend's sent drink, tapped in chat).
     /// The drink page reads and clears it on appear and opens that recipe.
@@ -184,7 +186,7 @@ public final class WidgetContext: ObservableObject {
             || launchEventToken != nil || launchEventId != nil || launchRunId != nil || launchRunToken != nil
             || launchCareAskId != nil || launchFridgeMailCardId != nil || launchClubToken != nil
             || launchClubId != nil || launchDogPostId != nil || launchDailyDogId != nil
-            || launchMotivationVideoId != nil
+            || launchMotivationVideoId != nil || launchBrewsRatingId != nil
     }
 
     /// Presents a launch target: `show` sets the sheet or cover's state. When

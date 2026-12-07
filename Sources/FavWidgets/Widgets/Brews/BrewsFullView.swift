@@ -2,13 +2,17 @@ import SwiftUI
 import FavWidgetsCore
 
 struct BrewsFullView: View {
-    enum Tab: String, CaseIterable { case discover = "Discover", learn = "Learn" }
+    enum Tab: String, CaseIterable { case discover = "Discover", feed = "Feed", mine = "My Beers", learn = "Learn" }
 
     let context: WidgetContext
     @ObservedObject var state: WidgetStateController<BrewsSettings>
     @ObservedObject var store: BrewsStore
     @State private var tab: Tab = .discover
     @State private var sheet: BrewsSheet?
+
+    /// Shared per context, like the other stores.
+    private var journal: BrewsJournal { BrewsJournal.shared(context) }
+    private var feed: BrewsFeedStore { BrewsFeedStore.shared(context) }
 
     var body: some View {
         let theme = context.theme
@@ -21,24 +25,69 @@ struct BrewsFullView: View {
                         }
                         .pickerStyle(.segmented)
                         switch tab {
-                        case .discover: BrewsDiscoverView(context: context, state: state, store: store, open: { sheet = $0 })
-                        case .learn: BrewsLearnView(context: context, open: { sheet = $0 })
+                        case .discover:
+                            BrewsDiscoverView(context: context, state: state, store: store, open: { sheet = $0 })
+                        case .feed:
+                            BrewsFeedView(context: context, feed: feed, store: store, open: { sheet = $0 }, rate: { sheet = .rate(nil) })
+                        case .mine:
+                            BrewsMyBeersView(context: context, state: state, journal: journal, store: store,
+                                             open: { sheet = $0 }, rate: { sheet = .rate(nil) }, edit: { sheet = .edit($0) })
+                        case .learn:
+                            BrewsLearnView(context: context, open: { sheet = $0 })
                         }
                     }
                     .padding(16)
                 }
-                .refreshable { await store.load(context: context) }
+                .refreshable {
+                    switch tab {
+                    case .feed: await feed.reload(context: context)
+                    case .mine: await journal.sync(settings: state)
+                    default: await store.load(context: context)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { sheet = .rate(nil) } label: { Image(systemName: "plus.circle.fill") }
+                            .accessibilityLabel("Rate a beer")
+                    }
+                }
             } else {
                 ageGate
             }
         }
         .background(theme.background)
-        .sheet(item: $sheet) { sheet in BrewsSheetHost(context: context, state: state, sheet: sheet) }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .rate(let beer):
+                BrewsAddSheet(context: context, state: state, journal: journal, prefill: beer)
+            case .edit(let entry):
+                BrewsAddSheet(context: context, state: state, journal: journal, editing: entry)
+            default:
+                BrewsSheetHost(context: context, state: state, journal: journal, feed: feed, sheet: sheet)
+            }
+        }
+        .onChange(of: sheet == nil) { closed in
+            // A new or edited rating shows in the feed next time it's opened
+            if closed { Task { await feed.reload(context: context) } }
+        }
         .task {
             await state.loadIfNeeded()
             await store.loadIfNeeded(context: context)
-            state.pickBeerOfTheDay(context: context, store: store)
+            await journal.load()
+            state.pickBeerOfTheDay(context: context, store: store, liked: BrewStats.likedStyleIds(journal.entries))
+            await openLaunchTarget()
+            await journal.sync(settings: state)
         }
+    }
+
+    /// A cheer or comment push: straight onto that rating.
+    private func openLaunchTarget() async {
+        guard let id = context.launchBrewsRatingId else { return }
+        context.launchBrewsRatingId = nil
+        if !state.model.ageConfirmed { return }
+        guard let row = try? await BrewsAPI.rating(context: context, id: id) else { return }
+        tab = .feed
+        await context.presentLaunched { sheet = .rating(row) }
     }
 
     /// Asked once, before anything about beer is shown.
@@ -50,7 +99,7 @@ struct BrewsFullView: View {
             Text("Brew Journal")
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(theme.label)
-            Text("What's on tap near you, a guide to every beer style, and the beers your friends love. This part of FavCircles is about beer, so it's for people of legal drinking age.")
+            Text("What's on tap near you, what your friends are drinking, and a guide to every beer style. This part of FavCircles is about beer, so it's for people of legal drinking age.")
                 .font(.system(size: 16))
                 .foregroundStyle(theme.secondaryLabel)
                 .multilineTextAlignment(.center)
@@ -58,6 +107,7 @@ struct BrewsFullView: View {
                 context.track("brews_age_confirmed")
                 context.host.haptic(.success)
                 state.update { $0.ageConfirmed = true }
+                Task { await openLaunchTarget() }
             }
             Text("Please drink responsibly.")
                 .font(.system(size: 13))
@@ -75,12 +125,18 @@ enum BrewsSheet: Identifiable {
     case beer(id: String, name: String, tap: BrewTap?)
     case style(BeerStyle)
     case beer101(Beer101View.Section)
+    case rating(BrewRatingRow)
+    case rate(BrewBeer?)
+    case edit(BrewEntry)
 
     var id: String {
         switch self {
         case .beer(let id, _, _): return "beer-\(id)"
         case .style(let style): return "style-\(style.id)"
         case .beer101(let section): return "101-\(section)"
+        case .rating(let row): return "rating-\(row.ratingId)"
+        case .rate(let beer): return "rate-\(beer?.id ?? "new")"
+        case .edit(let entry): return "edit-\(entry.id)"
         }
     }
 }
@@ -88,6 +144,8 @@ enum BrewsSheet: Identifiable {
 struct BrewsSheetHost: View {
     let context: WidgetContext
     @ObservedObject var state: WidgetStateController<BrewsSettings>
+    let journal: BrewsJournal
+    let feed: BrewsFeedStore
     let sheet: BrewsSheet
     @Environment(\.dismiss) private var dismiss
 
@@ -95,9 +153,13 @@ struct BrewsSheetHost: View {
         NavigationStack {
             Group {
                 switch sheet {
-                case .beer(let id, let name, let tap): BrewsBeerView(context: context, state: state, beerId: id, fallbackName: name, tap: tap)
+                case .beer(let id, let name, let tap):
+                    BrewsBeerView(context: context, state: state, journal: journal, beerId: id, fallbackName: name, tap: tap)
                 case .style(let style): BrewsStyleView(context: context, style: style)
                 case .beer101(let section): Beer101View(context: context, section: section)
+                case .rating(let row):
+                    BrewsRatingView(context: context, state: state, journal: journal, row: row) { feed.replace($0) }
+                case .rate, .edit: EmptyView()
                 }
             }
             .toolbar {

@@ -3,7 +3,7 @@ import Foundation
 /// Brew Journal's own 0–100 "Fav Score". Four aspects (look, aroma, taste,
 /// feel) and an overall, each 1–5 in half steps; overall counts double.
 /// Quick ratings give only an overall.
-public struct BeerAspects: Codable, Equatable, Sendable {
+public struct BeerAspects: Codable, Hashable, Sendable {
     public var look: Double?
     public var aroma: Double?
     public var taste: Double?

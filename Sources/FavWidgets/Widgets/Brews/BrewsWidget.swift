@@ -38,11 +38,11 @@ extension WidgetStateController where Model == BrewsSettings {
     /// Today's beer, picked once a day from what's on tap; nothing before the
     /// legal-drinking-age confirm.
     @MainActor
-    func pickBeerOfTheDay(context: WidgetContext, store: BrewsStore) {
+    func pickBeerOfTheDay(context: WidgetContext, store: BrewsStore, liked: Set<String> = []) {
         guard model.ageConfirmed, model.beerOfTheDay?.day != context.today, let venue = store.venues.first,
               let taps = store.taps[venue.globalPlaceId], !taps.isEmpty else { return }
         guard let tap = BeerOfTheDayPicker.pick(from: taps, day: context.today, userId: context.host.currentUserId,
-                                                recent: model.recentPickIds) else { return }
+                                                recent: model.recentPickIds, likedStyleIds: liked) else { return }
         update { $0.notePick(BrewPick(day: context.today, tap: tap, venue: venue)) }
     }
 }

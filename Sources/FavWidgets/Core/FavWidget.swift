@@ -48,6 +48,7 @@ public enum FavWidgetRegistry {
         DogsWidget(),
         DrinkWidget(),
         WhatToEatWidget(),
+        BrewsWidget(),
         StocksWidget(),
         FridgeMailWidget(),
         SleepSoundsWidget(),

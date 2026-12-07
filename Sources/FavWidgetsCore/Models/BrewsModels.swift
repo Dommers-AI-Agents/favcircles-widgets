@@ -98,6 +98,21 @@ public struct BrewBeer: Codable, Hashable, Identifiable, Sendable {
     public var tastingNote: String?
     public var ratingsCount: Int?
 
+    public init(id: String, name: String, brewery: String? = nil, breweryCity: String? = nil, style: String? = nil, category: String? = nil,
+                abv: Double? = nil, ibu: Double? = nil, breweryDescription: String? = nil, tastingNote: String? = nil, ratingsCount: Int? = nil) {
+        self.id = id
+        self.name = name
+        self.brewery = brewery
+        self.breweryCity = breweryCity
+        self.style = style
+        self.category = category
+        self.abv = abv
+        self.ibu = ibu
+        self.breweryDescription = breweryDescription
+        self.tastingNote = tastingNote
+        self.ratingsCount = ratingsCount
+    }
+
     public var styleInfo: BeerStyle? { BeerStyleMapper.style(for: style, category: category) }
 }
 
@@ -169,6 +184,12 @@ public struct BrewsSettings: WidgetModel {
     public var recentPickIds: [String]
     /// Beers to try. Never trimmed.
     public var wantList: [BrewBeerRef]
+    /// The audience picked last time, the default for the next rating.
+    public var lastAudience: BrewAudience?
+    /// Entries deleted on this phone the server hasn't heard about yet.
+    public var pendingDeletes: [String] = []
+    /// The month of the first entry: how far back "Show earlier" goes.
+    public var firstMonth: MonthKey?
 
     public static let recentLimit = 30
     public static var empty: BrewsSettings { BrewsSettings(ageConfirmed: false, beerOfTheDay: nil, recentPickIds: [], wantList: []) }
@@ -186,6 +207,9 @@ public struct BrewsSettings: WidgetModel {
         beerOfTheDay = try? c.decodeIfPresent(BrewPick.self, forKey: .beerOfTheDay)
         recentPickIds = (try? c.decode([String].self, forKey: .recentPickIds)) ?? []
         wantList = (try? c.decode([BrewBeerRef].self, forKey: .wantList)) ?? []
+        lastAudience = try? c.decodeIfPresent(BrewAudience.self, forKey: .lastAudience)
+        pendingDeletes = (try? c.decode([String].self, forKey: .pendingDeletes)) ?? []
+        firstMonth = try? c.decodeIfPresent(MonthKey.self, forKey: .firstMonth)
     }
 
     /// Another device saved first: the want lists are unioned (nothing a person
@@ -196,6 +220,9 @@ public struct BrewsSettings: WidgetModel {
         let ids = Set(local.wantList.map(\.beerId))
         merged.wantList += remote.wantList.filter { !ids.contains($0.beerId) }
         if merged.beerOfTheDay == nil { merged.beerOfTheDay = remote.beerOfTheDay }
+        merged.pendingDeletes = Array(Set(local.pendingDeletes).union(remote.pendingDeletes)).sorted()
+        if merged.lastAudience == nil { merged.lastAudience = remote.lastAudience }
+        merged.firstMonth = [local.firstMonth, remote.firstMonth].compactMap { $0 }.min()
         return merged
     }
 
