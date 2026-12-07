@@ -1,0 +1,153 @@
+import SwiftUI
+import FavWidgetsCore
+
+/// One beer: what it is, the brewery's own words (credited), our tasting note
+/// when theirs was thin, its style, and where it's on tap.
+struct BrewsBeerView: View {
+    let context: WidgetContext
+    @ObservedObject var state: WidgetStateController<BrewsSettings>
+    let beerId: String
+    let fallbackName: String
+    var tap: BrewTap?
+
+    @State private var response: BrewBeerResponse?
+    @State private var error: String?
+
+    private var beer: BrewBeer? { response?.beer }
+    private var styleInfo: BeerStyle? { beer?.styleInfo ?? tap?.styleInfo }
+
+    var body: some View {
+        let theme = context.theme
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                if let beer { about(beer) } else if let error {
+                    Text(error).font(.system(size: 15)).foregroundStyle(theme.secondaryLabel)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+                if let response, !response.onTapAt.isEmpty { whereOnTap(response.onTapAt) }
+                if let styleInfo {
+                    NavigationLink {
+                        BrewsStyleView(context: context, style: styleInfo)
+                    } label: {
+                        HStack {
+                            Text("\(styleInfo.family.emoji) About \(styleInfo.name)")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(context.accent)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
+                        }
+                        .padding(14)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(16)
+        }
+        .background(theme.background)
+        .widgetInlineNavigationTitle(beer?.name ?? fallbackName)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { wantButton }
+        }
+        .task {
+            guard response == nil else { return }
+            do { response = try await BrewsAPI.beer(context: context, id: beerId) } catch { if let text = WidgetErrorText.message(for: error) { self.error = text } }
+        }
+    }
+
+    private var header: some View {
+        let theme = context.theme
+        let name = beer?.name ?? tap?.name ?? fallbackName
+        let brewery = beer?.brewery ?? tap?.brewery
+        let city = beer?.breweryCity ?? tap?.breweryCity
+        return HStack(alignment: .top, spacing: 14) {
+            BrewGlass(style: styleInfo, size: 72)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.system(size: 24, weight: .bold)).foregroundStyle(theme.label)
+                if let brewery {
+                    Text([brewery, city].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 15)).foregroundStyle(theme.secondaryLabel)
+                }
+                HStack(spacing: 8) {
+                    if let s = styleInfo?.name ?? beer?.style ?? tap?.style { pill(s) }
+                    if let abv = BrewText.abv(beer?.abv ?? tap?.abv) { pill("\(abv) ABV") }
+                    if let ibu = beer?.ibu ?? tap?.ibu, ibu > 0 { pill("\(Int(ibu)) IBU") }
+                }
+            }
+        }
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(context.accent)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Capsule().fill(context.accent.opacity(0.14)))
+            .lineLimit(1)
+    }
+
+    @ViewBuilder private func about(_ beer: BrewBeer) -> some View {
+        let theme = context.theme
+        if let note = beer.tastingNote {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("FAVCIRCLES TASTING NOTE").font(.system(size: 12, weight: .bold)).foregroundStyle(context.accent)
+                Text(note).font(.system(size: 16)).foregroundStyle(theme.label)
+            }
+        }
+        if let text = beer.breweryDescription {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(text).font(.system(size: 16)).foregroundStyle(theme.label)
+                if let brewery = beer.brewery {
+                    Text("— from \(brewery)").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.secondaryLabel)
+                }
+            }
+        }
+        if beer.tastingNote == nil && beer.breweryDescription == nil, let style = styleInfo {
+            Text(style.flavor).font(.system(size: 16)).foregroundStyle(theme.label)
+        }
+    }
+
+    private func whereOnTap(_ places: [BrewOnTap]) -> some View {
+        let theme = context.theme
+        return VStack(alignment: .leading, spacing: 10) {
+            WidgetUI.header("On tap at", theme: theme)
+            ForEach(places, id: \.globalPlaceId) { place in
+                Button {
+                    context.host.openPlace(WidgetPlaceRef(id: place.globalPlaceId, name: place.name ?? "Venue"))
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(place.name ?? "Venue").font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label)
+                            if let menu = BrewText.menu(place.menu) {
+                                Text(menu).font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
+                        }
+                        ForEach(place.pours ?? [], id: \.self) { pour in
+                            Text(pour.summary).font(.system(size: 14)).foregroundStyle(theme.secondaryLabel)
+                        }
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var wantButton: some View {
+        let wants = state.model.wants(beerId)
+        return Button {
+            context.host.haptic(.light)
+            let name = beer?.name ?? tap?.name ?? fallbackName
+            state.update { $0.toggleWant(BrewBeerRef(beerId: beerId, name: name, brewery: beer?.brewery ?? tap?.brewery, style: styleInfo?.name)) }
+            context.track(wants ? "brews_want_removed" : "brews_want_added")
+        } label: {
+            Image(systemName: wants ? "bookmark.fill" : "bookmark")
+        }
+        .accessibilityLabel(wants ? "Remove from want to try" : "Want to try")
+    }
+}
