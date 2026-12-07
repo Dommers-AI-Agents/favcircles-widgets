@@ -7,6 +7,7 @@ struct BrewsDiscoverView: View {
     let context: WidgetContext
     @ObservedObject var state: WidgetStateController<BrewsSettings>
     @ObservedObject var store: BrewsStore
+    let open: (BrewsSheet) -> Void
     @State private var venueId: String?
     @State private var filter = BrewTapFilter()
     @State private var showAll = false
@@ -40,8 +41,9 @@ struct BrewsDiscoverView: View {
         let theme = context.theme
         if let pick = state.model.beerOfTheDay, pick.day == context.today {
             let style = BeerStyleMapper.style(for: pick.style, category: pick.category)
-            NavigationLink {
-                BrewsBeerView(context: context, state: state, beerId: pick.beerId, fallbackName: pick.name)
+            Button {
+                context.track("brews_open_beer_of_the_day")
+                open(.beer(id: pick.beerId, name: pick.name, tap: nil))
             } label: {
                 HStack(spacing: 14) {
                     BrewGlass(style: style, size: 64)
@@ -103,8 +105,8 @@ struct BrewsDiscoverView: View {
                     .foregroundStyle(theme.secondaryLabel)
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(showAll ? shown : Array(shown.prefix(Self.pageSize))) { tap in
-                        NavigationLink {
-                            BrewsBeerView(context: context, state: state, beerId: tap.beerId, fallbackName: tap.name, tap: tap)
+                        Button {
+                            open(.beer(id: tap.beerId, name: tap.name, tap: tap))
                         } label: {
                             BrewTapRow(context: context, tap: tap)
                         }

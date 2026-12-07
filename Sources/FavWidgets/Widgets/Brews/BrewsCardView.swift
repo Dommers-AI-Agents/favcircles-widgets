@@ -9,7 +9,9 @@ struct BrewsCardView: View {
     var body: some View {
         let theme = context.theme
         WidgetCard(context: context) {
-            if let pick = state.model.beerOfTheDay, pick.day == context.today {
+            if !state.model.ageConfirmed {
+                WidgetUI.summary("What's on tap, beer styles and Beer 101", theme: theme)
+            } else if let pick = state.model.beerOfTheDay, pick.day == context.today {
                 Text("Beer of the day: \(pick.name)")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.label)

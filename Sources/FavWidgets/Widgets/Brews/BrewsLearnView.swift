@@ -4,6 +4,7 @@ import FavWidgetsCore
 /// Learn: the style guide by family, and Beer 101.
 struct BrewsLearnView: View {
     let context: WidgetContext
+    let open: (BrewsSheet) -> Void
     @State private var query = ""
 
     var body: some View {
@@ -13,8 +14,8 @@ struct BrewsLearnView: View {
                 WidgetUI.header("Beer 101", theme: theme)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(Beer101View.Section.allCases, id: \.self) { section in
-                        NavigationLink {
-                            Beer101View(context: context, section: section)
+                        Button {
+                            open(.beer101(section))
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Image(systemName: section.symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(context.accent)
@@ -49,8 +50,8 @@ struct BrewsLearnView: View {
                             .foregroundStyle(theme.label)
                             .padding(.top, 6)
                         ForEach(styles) { style in
-                            NavigationLink {
-                                BrewsStyleView(context: context, style: style)
+                            Button {
+                                open(.style(style))
                             } label: {
                                 HStack(spacing: 12) {
                                     BrewGlass(style: style, size: 36)

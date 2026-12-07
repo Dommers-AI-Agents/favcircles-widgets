@@ -8,6 +8,7 @@ struct BrewsFullView: View {
     @ObservedObject var state: WidgetStateController<BrewsSettings>
     @ObservedObject var store: BrewsStore
     @State private var tab: Tab = .discover
+    @State private var sheet: BrewsSheet?
 
     var body: some View {
         let theme = context.theme
@@ -20,8 +21,8 @@ struct BrewsFullView: View {
                         }
                         .pickerStyle(.segmented)
                         switch tab {
-                        case .discover: BrewsDiscoverView(context: context, state: state, store: store)
-                        case .learn: BrewsLearnView(context: context)
+                        case .discover: BrewsDiscoverView(context: context, state: state, store: store, open: { sheet = $0 })
+                        case .learn: BrewsLearnView(context: context, open: { sheet = $0 })
                         }
                     }
                     .padding(16)
@@ -32,6 +33,7 @@ struct BrewsFullView: View {
             }
         }
         .background(theme.background)
+        .sheet(item: $sheet) { sheet in BrewsSheetHost(context: context, state: state, sheet: sheet) }
         .task {
             await state.loadIfNeeded()
             await store.loadIfNeeded(context: context)
@@ -63,6 +65,45 @@ struct BrewsFullView: View {
             Spacer()
         }
         .padding(24)
+    }
+}
+
+/// What the main screen opens. The full view sits in the app's UIKit
+/// navigation (no SwiftUI stack), so deeper pages open in a sheet that
+/// carries its own stack; links inside it (beer → style → similar) push there.
+enum BrewsSheet: Identifiable {
+    case beer(id: String, name: String, tap: BrewTap?)
+    case style(BeerStyle)
+    case beer101(Beer101View.Section)
+
+    var id: String {
+        switch self {
+        case .beer(let id, _, _): return "beer-\(id)"
+        case .style(let style): return "style-\(style.id)"
+        case .beer101(let section): return "101-\(section)"
+        }
+    }
+}
+
+struct BrewsSheetHost: View {
+    let context: WidgetContext
+    @ObservedObject var state: WidgetStateController<BrewsSettings>
+    let sheet: BrewsSheet
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch sheet {
+                case .beer(let id, let name, let tap): BrewsBeerView(context: context, state: state, beerId: id, fallbackName: name, tap: tap)
+                case .style(let style): BrewsStyleView(context: context, style: style)
+                case .beer101(let section): Beer101View(context: context, section: section)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+            }
+        }
     }
 }
 
