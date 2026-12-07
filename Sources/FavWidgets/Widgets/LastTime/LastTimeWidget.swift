@@ -13,7 +13,7 @@ public struct LastTimeWidget: FavWidget {
         subtitle: "When did I last…?",
         symbolName: "clock.arrow.circlepath",
         accentHex: "#C05621",
-        category: .health,
+        category: .handy,
         schemaVersion: LastTimeList.schemaVersion,
         shareBlurb: "Haircut, air filter, called Mom — one tap logs it, and you always know how long it's been."
     )

@@ -14,7 +14,7 @@ public struct StocksWidget: FavWidget {
         subtitle: "Indexes, rates, crypto, futures and the stocks you follow",
         symbolName: "chart.line.uptrend.xyaxis",
         accentHex: "#6001D2",   // Yahoo Finance purple
-        category: .money,
+        category: .moneyNews,
         storage: .single,
         // 3 = lists carry `isCollapsed`; 2 = named lists (`lists`); 1 = flat
         // `entries`. Bump on every shape change:

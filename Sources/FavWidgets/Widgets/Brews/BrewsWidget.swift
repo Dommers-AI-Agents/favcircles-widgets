@@ -16,7 +16,7 @@ public struct BrewsWidget: FavWidget {
         subtitle: "What's on tap, beer styles and your ratings",
         symbolName: "mug.fill",
         accentHex: "#D98E1C",
-        category: .social,
+        category: .goingOut,
         storage: .monthly,
         shareBlurb: "What's on tap near you, a beer style guide, and the beers your friends love."
     )

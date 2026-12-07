@@ -12,7 +12,7 @@ public struct BillSplitWidget: FavWidget {
         subtitle: "Split the check, add the tip",
         symbolName: "receipt.fill",
         accentHex: "#4FD1C5",
-        category: .money,
+        category: .family,
         storage: .single,
         shareBlurb: "Split the check and the tip with friends in seconds."
     )

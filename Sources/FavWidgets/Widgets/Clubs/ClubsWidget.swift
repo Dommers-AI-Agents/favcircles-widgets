@@ -15,7 +15,7 @@ public struct ClubsWidget: FavWidget {
         subtitle: "Your run club, book club or any club: who, when, where",
         symbolName: "figure.run.circle.fill",
         accentHex: "#FF6B2C",
-        category: .social,
+        category: .family,
         storage: .none,
         shareBlurb: "Start a club (a run club, a book club, anything): members join with one link, see the weekly meetups and events, say they're going, and talk on the club's board."
     )

@@ -1,8 +1,55 @@
 import Foundation
 
-/// Where a widget sits in the tab's grouping and in Manage.
+/// The group a widget belongs to (Wes, 2026-12-07: "do the groups"). THE one
+/// list: Manage shows widgets under these, and favcircles.com/widgets.html is
+/// checked against it (website/tools/build-widgets-page.js fails on a widget
+/// filed under another group, or a group titled differently). Case order is
+/// display order. Raw values are stable ids — never rename one.
 public enum FavWidgetCategory: String, Codable, CaseIterable, Sendable {
-    case health, fitness, money, social
+    case stores
+    case move
+    case health
+    case sleep
+    case goingOut = "going-out"
+    case family
+    case handy
+    case moneyNews = "money-news"
+
+    public var title: String {
+        switch self {
+        case .stores: return "My Stores"
+        case .move: return "Move"
+        case .health: return "Health"
+        case .sleep: return "Sleep"
+        case .goingOut: return "Going out"
+        case .family: return "Family & friends"
+        case .handy: return "Handy"
+        case .moneyNews: return "Money & news"
+        }
+    }
+
+    /// SF Symbol for the group's header.
+    public var symbolName: String {
+        switch self {
+        case .stores: return "storefront"
+        case .move: return "figure.run"
+        case .health: return "heart.fill"
+        case .sleep: return "moon.zzz.fill"
+        case .goingOut: return "fork.knife"
+        case .family: return "person.2.fill"
+        case .handy: return "wrench.and.screwdriver.fill"
+        case .moneyNews: return "chart.line.uptrend.xyaxis"
+        }
+    }
+
+    /// Descriptors grouped in display order; empty groups left out, and each
+    /// group keeps the order the descriptors came in (the person's order).
+    public static func grouped(_ descriptors: [FavWidgetDescriptor]) -> [(category: FavWidgetCategory, descriptors: [FavWidgetDescriptor])] {
+        allCases.compactMap { category in
+            let members = descriptors.filter { $0.category == category }
+            return members.isEmpty ? nil : (category, members)
+        }
+    }
 }
 
 /// How a widget stores its data (see `WidgetShardPlanner`).

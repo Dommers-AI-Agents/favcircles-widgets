@@ -17,7 +17,7 @@ public struct ReturnWindowWidget: FavWidget {
         subtitle: "Snap the receipt, we count the days",
         symbolName: "receipt.fill",
         accentHex: "#2F855A",
-        category: .money,
+        category: .handy,
         schemaVersion: ReceiptList.schemaVersion,
         shareBlurb: "Snap a receipt at the register and know exactly how long you have to return it."
     )

@@ -12,7 +12,7 @@ public struct SleepWidget: FavWidget {
         subtitle: "How well you slept, from Apple Health",
         symbolName: "bed.double.fill",
         accentHex: "#6B46C1",
-        category: .health,
+        category: .sleep,
         storage: .monthly,
         schemaVersion: SleepSettings.schemaVersion,
         shareBlurb: "A nightly sleep score from Apple Health, with trends."

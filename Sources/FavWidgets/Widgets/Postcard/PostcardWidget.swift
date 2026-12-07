@@ -13,7 +13,7 @@ public struct PostcardWidget: FavWidget {
         subtitle: "Send a postcard from your trip",
         symbolName: "envelope.open.fill",
         accentHex: "#E53E3E",
-        category: .social,
+        category: .family,
         storage: .monthly,
         shareBlurb: "Send a real postcard from a trip photo, printed and mailed for you."
     )

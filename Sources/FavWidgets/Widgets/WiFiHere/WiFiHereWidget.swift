@@ -20,7 +20,7 @@ public struct WiFiHereWidget: FavWidget {
         subtitle: "The password for wherever you are",
         symbolName: "wifi",
         accentHex: "#2B6CB0",
-        category: .social,
+        category: .handy,
         schemaVersion: WiFiSpotList.schemaVersion,
         shareBlurb: "Save the Wi-Fi at the places you go back to; it shows up when you're there, with a QR for guests."
     )

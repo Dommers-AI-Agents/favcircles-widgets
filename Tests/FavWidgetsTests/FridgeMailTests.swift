@@ -25,7 +25,7 @@ struct FridgeMailTests {
 
     @Test func registryHasFridgeMail() {
         let descriptor = FavWidgetRegistry.widget(id: "fridgemail")?.descriptor
-        #expect(descriptor?.category == .social)
+        #expect(descriptor?.category == .family)
         #expect(descriptor?.storage == .single)
     }
 

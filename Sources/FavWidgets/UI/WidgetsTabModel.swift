@@ -287,6 +287,18 @@ public final class WidgetsTabModel: ObservableObject {
         recomputeVisible()
     }
 
+    /// Reorder inside one group's section of Manage, where offsets refer to
+    /// that group's widgets; the rest of the order stays put.
+    public func moveInGroup(_ category: FavWidgetCategory, from source: IndexSet, to destination: Int) {
+        let all = ordered
+        let next = WidgetOrdering.movingVisible(all: all.map(\.id),
+                                                visibleIds: all.filter { $0.category == category }.map(\.id),
+                                                fromOffsets: source, toOffset: destination)
+        prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: next) }
+        host.track(WidgetAnalyticsEvent("widget_reordered", ["group": category.rawValue]))
+        recomputeVisible()
+    }
+
     /// Reorder from the tab itself, where offsets refer to `visible`.
     public func moveVisible(from source: IndexSet, to destination: Int) {
         let next = WidgetOrdering.movingVisible(all: ordered.map(\.id), visibleIds: visible.map(\.id),

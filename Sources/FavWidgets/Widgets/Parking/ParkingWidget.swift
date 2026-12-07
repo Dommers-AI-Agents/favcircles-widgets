@@ -17,7 +17,7 @@ public struct ParkingWidget: FavWidget {
         subtitle: "Remember where you parked",
         symbolName: "car.fill",
         accentHex: "#DD6B20",
-        category: .health,
+        category: .handy,
         schemaVersion: ParkingState.schemaVersion,
         shareBlurb: "Save where you parked, get walking directions back, and a meter reminder."
     )

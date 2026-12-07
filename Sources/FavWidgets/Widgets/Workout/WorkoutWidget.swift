@@ -13,7 +13,7 @@ public struct WorkoutWidget: FavWidget {
         subtitle: "Log sets, reps and PRs",
         symbolName: "dumbbell.fill",
         accentHex: "#3182CE",
-        category: .fitness,
+        category: .move,
         storage: .monthly,
         // 2 (2026-09-19): body profile, cardio entries, exercise photos.
         // 3 (2026-09-21): routines remember the weight (RoutineItem.targetWeight).

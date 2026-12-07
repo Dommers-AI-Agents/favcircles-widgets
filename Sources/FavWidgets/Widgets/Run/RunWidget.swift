@@ -14,7 +14,7 @@ public struct RunWidget: FavWidget {
         subtitle: "Track your runs on a map",
         symbolName: "figure.run",
         accentHex: "#DD6B20",
-        category: .fitness,
+        category: .move,
         storage: .monthly,
         schemaVersion: RunSettings.schemaVersion,
         shareBlurb: "Track your runs with GPS: route map, pace, splits and personal bests."

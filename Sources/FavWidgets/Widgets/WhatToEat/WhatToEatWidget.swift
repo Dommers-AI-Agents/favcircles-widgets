@@ -15,7 +15,7 @@ public struct WhatToEatWidget: FavWidget {
         subtitle: "Can't decide? Spin for dinner",
         symbolName: "fork.knife.circle.fill",
         accentHex: "#DD6B20",
-        category: .social,
+        category: .goingOut,
         storage: .single,
         shareBlurb: "Can't decide what to eat? One tap picks for you."
     )

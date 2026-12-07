@@ -5,7 +5,7 @@ import Foundation
 struct StoreWidgetTests {
     private func descriptor(_ id: String, enabled: Bool = true) -> FavWidgetDescriptor {
         FavWidgetDescriptor(id: id, title: id, subtitle: "", symbolName: "star", accentHex: "#000000",
-                            category: .social, storage: .none, defaultEnabled: enabled)
+                            category: .handy, storage: .none, defaultEnabled: enabled)
     }
 
     @Test func storeIds() {

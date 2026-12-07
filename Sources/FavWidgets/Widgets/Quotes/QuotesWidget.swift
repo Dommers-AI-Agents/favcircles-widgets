@@ -15,7 +15,7 @@ public struct QuotesWidget: FavWidget {
         subtitle: "Good lines at the times you pick",
         symbolName: "quote.opening",
         accentHex: "#7C6BD6",
-        category: .social,
+        category: .moneyNews,
         storage: .single,
         shareBlurb: "A good line a few times a day, on the topics you pick."
     )

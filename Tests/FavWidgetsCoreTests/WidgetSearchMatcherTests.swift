@@ -4,9 +4,9 @@ import Foundation
 
 struct WidgetSearchMatcherTests {
     private let all = [
-        FavWidgetDescriptor(id: "postcard", title: "Postcard", subtitle: "Send a postcard from anywhere", symbolName: "envelope", accentHex: "#000000", category: .social),
-        FavWidgetDescriptor(id: "run", title: "FavRun", subtitle: "Track your runs on a map", symbolName: "figure.run", accentHex: "#000000", category: .fitness),
-        FavWidgetDescriptor(id: "fridgemail", title: "Fridge Mail", subtitle: "Kids' drawings to grandparents", symbolName: "envelope", accentHex: "#000000", category: .social),
+        FavWidgetDescriptor(id: "postcard", title: "Postcard", subtitle: "Send a postcard from anywhere", symbolName: "envelope", accentHex: "#000000", category: .handy),
+        FavWidgetDescriptor(id: "run", title: "FavRun", subtitle: "Track your runs on a map", symbolName: "figure.run", accentHex: "#000000", category: .handy),
+        FavWidgetDescriptor(id: "fridgemail", title: "Fridge Mail", subtitle: "Kids' drawings to grandparents", symbolName: "envelope", accentHex: "#000000", category: .handy),
         FavWidgetDescriptor(id: "weather", title: "Weather", subtitle: "Right now, the next hours and 10 days", symbolName: "cloud", accentHex: "#000000", category: .health)
     ]
 

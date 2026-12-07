@@ -13,7 +13,7 @@ public struct MyStoresWidget: FavWidget {
         subtitle: "Your stores' points and specials in one place",
         symbolName: "storefront.fill",
         accentHex: "#1F6FEB",
-        category: .social,
+        category: .stores,
         storage: .none,
         defaultEnabled: true,
         shareBlurb: "Stores you love, in one place on FavCircles: your points, their specials and where to find them."

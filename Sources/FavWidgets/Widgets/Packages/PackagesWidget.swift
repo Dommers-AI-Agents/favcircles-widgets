@@ -19,7 +19,7 @@ public struct PackagesWidget: FavWidget {
         subtitle: "Every tracking number in one place",
         symbolName: "shippingbox.fill",
         accentHex: "#B7791F",
-        category: .money,
+        category: .handy,
         schemaVersion: PackageList.schemaVersion,
         shareBlurb: "Keep every tracking number in one place and open each carrier's tracking in a tap."
     )

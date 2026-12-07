@@ -12,7 +12,7 @@ public struct DrinkWidget: FavWidget {
         subtitle: "A cocktail to order, and how to make it",
         symbolName: "wineglass",
         accentHex: "#D53F8C",
-        category: .social,
+        category: .goingOut,
         storage: .single,
         shareBlurb: "A cocktail to order tonight, and how to make any classic."
     )

@@ -14,7 +14,7 @@ public struct FridgeMailWidget: FavWidget {
         subtitle: "Kids' drawings, mailed to Grandma every week",
         symbolName: "paintpalette.fill",
         accentHex: "#D97706",
-        category: .social,
+        category: .family,
         storage: .single,
         shareBlurb: "Your kids' drawings, printed and mailed to Grandma every week."
     )

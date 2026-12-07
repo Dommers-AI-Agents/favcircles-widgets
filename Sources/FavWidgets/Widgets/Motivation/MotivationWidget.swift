@@ -13,7 +13,7 @@ public struct MotivationWidget: FavWidget {
         subtitle: "A coach who won't let you skip",
         symbolName: "megaphone.fill",
         accentHex: "#E53E3E",
-        category: .fitness,
+        category: .move,
         storage: .single,
         schemaVersion: MotivationLog.schemaVersion,
         shareBlurb: "A coach who yells at you to get to the gym — as hard as you want."

@@ -14,7 +14,7 @@ public struct WeatherWidget: FavWidget {
         subtitle: "Right now, the next hours and 10 days",
         symbolName: "cloud.sun.fill",
         accentHex: "#2B8CD9",
-        category: .health,
+        category: .handy,
         // The account's `weather` document: places and units (2026-11-01)
         storage: .single,
         shareBlurb: "The weather where you are, hour by hour and 10 days out."

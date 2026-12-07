@@ -13,7 +13,7 @@ public struct NextBarWidget: FavWidget {
         subtitle: "Your next bar, picked from your circles",
         symbolName: "wineglass.fill",
         accentHex: "#9F7AEA",
-        category: .social,
+        category: .goingOut,
         storage: .single,
         shareBlurb: "Your next bar, picked from the places your friends actually go."
     )

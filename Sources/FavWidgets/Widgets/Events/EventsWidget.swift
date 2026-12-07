@@ -13,7 +13,7 @@ public struct EventsWidget: FavWidget {
         subtitle: "Photos and plans only your group sees",
         symbolName: "party.popper.fill",
         accentHex: "#7B2FF7",
-        category: .social,
+        category: .family,
         storage: .single,
         shareBlurb: "Start an event (a party bus, a trip, a night out): everyone joins with one link, shares photos only the group can see, and saves the places you went."
     )

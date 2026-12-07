@@ -16,7 +16,7 @@ public struct SleepSoundsWidget: FavWidget {
         subtitle: "Rain, ocean, fire — mix and drift off",
         symbolName: "moon.zzz.fill",
         accentHex: "#5B6CFF",
-        category: .health,
+        category: .sleep,
         storage: .monthly,
         shareBlurb: "Mix rain, ocean and fire into a sleep sound that fades out on its own."
     )

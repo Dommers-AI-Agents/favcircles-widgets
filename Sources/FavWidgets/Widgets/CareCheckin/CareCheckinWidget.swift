@@ -14,7 +14,7 @@ public struct CareCheckinWidget: FavWidget {
         subtitle: "Check on Mom or Dad, a few times a day",
         symbolName: "heart.text.square.fill",
         accentHex: "#E0567F",
-        category: .social,
+        category: .family,
         storage: .single,
         shareBlurb: "Check on Mom or Dad a few times a day — they answer with one tap from their Lock Screen."
     )

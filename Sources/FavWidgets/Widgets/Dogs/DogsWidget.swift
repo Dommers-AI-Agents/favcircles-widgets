@@ -24,7 +24,7 @@ public struct DogsWidget: FavWidget {
         subtitle: "Dog pics, daily laughs and your pup's records",
         symbolName: "pawprint.fill",
         accentHex: "#E8954A",
-        category: .social,
+        category: .family,
         storage: .single,
         schemaVersion: DogsState.schemaVersion,
         shareBlurb: "A happy place for dog people: post your pup, pet everyone else's, get a funny dog thing every day, and keep your dog's vet records and insurance in one spot."

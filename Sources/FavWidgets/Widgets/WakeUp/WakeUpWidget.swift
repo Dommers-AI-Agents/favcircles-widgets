@@ -16,7 +16,7 @@ public struct WakeUpWidget: FavWidget {
         subtitle: "An alarm that opens your station",
         symbolName: "alarm.fill",
         accentHex: "#F08A24",
-        category: .health,
+        category: .sleep,
         storage: .single,
         schemaVersion: AlarmClockSettings.schemaVersion,
         shareBlurb: "An alarm that wakes you up to your Pandora, Spotify or Apple Music station."

@@ -66,7 +66,7 @@ public struct StoreWidgetSummary: Codable, Hashable, Sendable, Identifiable {
     public var descriptor: FavWidgetDescriptor {
         FavWidgetDescriptor(
             id: widgetId, title: title, subtitle: subtitle, symbolName: symbolName, accentHex: accentHex,
-            category: .social, storage: .none, defaultEnabled: false,
+            category: .stores, storage: .none, defaultEnabled: false,
             shareBlurb: "\(title) on FavCircles: points, specials and where to find them, one tap from your Home Screen."
         )
     }

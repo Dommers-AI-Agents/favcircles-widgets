@@ -13,36 +13,48 @@ public struct WidgetManageView: View {
 
     public var body: some View {
         let theme = model.theme
+        let groups = FavWidgetCategory.grouped(model.ordered)
         List {
-            Section {
-                ForEach(model.ordered) { descriptor in
-                    HStack(spacing: 12) {
-                        Image(systemName: descriptor.symbolName)
-                            .foregroundStyle(Color(hex: descriptor.accentHex))
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(descriptor.title).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
-                            Text(descriptor.subtitle).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
-                        }
-                        Spacer()
-                        Toggle("", isOn: Binding(
-                            get: { prefs.model.isEnabled(descriptor) },
-                            set: { model.setEnabled($0, id: descriptor.id) }
-                        ))
-                        .labelsHidden()
-                        .tint(theme.primary)
+            // Grouped (Wes, 2026-12-07): one section per FavWidgetCategory, in
+            // its order; drag reorders inside a group
+            ForEach(groups, id: \.category) { group in
+                Section {
+                    ForEach(group.descriptors) { descriptor in
+                        row(descriptor, theme: theme)
+                    }
+                    .onMove { source, destination in model.moveInGroup(group.category, from: source, to: destination) }
+                } header: {
+                    Label(group.category.title, systemImage: group.category.symbolName)
+                        .accessibilityAddTraits(.isHeader)
+                } footer: {
+                    if group.category == groups.last?.category {
+                        Text("Drag to reorder within a group. Your layout syncs to every device you use.")
                     }
                 }
-                .onMove { source, destination in model.move(from: source, to: destination) }
-            } header: {
-                Text("Drag to reorder")
-            } footer: {
-                Text("Your layout syncs to every device you use.")
             }
         }
         #if os(iOS)
         .environment(\.editMode, .constant(.active))
         .listStyle(.insetGrouped)
         #endif
+    }
+
+    private func row(_ descriptor: FavWidgetDescriptor, theme: WidgetTheme) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: descriptor.symbolName)
+                .foregroundStyle(Color(hex: descriptor.accentHex))
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(descriptor.title).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
+                Text(descriptor.subtitle).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { prefs.model.isEnabled(descriptor) },
+                set: { model.setEnabled($0, id: descriptor.id) }
+            ))
+            .labelsHidden()
+            .tint(theme.primary)
+        }
     }
 }
