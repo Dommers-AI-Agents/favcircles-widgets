@@ -42,6 +42,11 @@ struct WeatherModelsTests {
         let now = Date()
         #expect(WeatherCachePolicy.isFresh(now.addingTimeInterval(-60), now: now))
         #expect(!WeatherCachePolicy.isFresh(now.addingTimeInterval(-16 * 60), now: now))
+        // An earlier forecast stands in while the new one loads, for six hours at most
+        #expect(WeatherCachePolicy.isShowable(now.addingTimeInterval(-5 * 3600), now: now))
+        #expect(!WeatherCachePolicy.isShowable(now.addingTimeInterval(-7 * 3600), now: now))
+        #expect(!WeatherCachePolicy.isShowable(now.addingTimeInterval(60), now: now))
+        #expect(WeatherCachePolicy.tryTimeouts.count == 2)
         #expect(WeatherCachePolicy.key(latitude: 35.22709, longitude: -80.84313) == WeatherCachePolicy.key(latitude: 35.2268, longitude: -80.8429))
     }
 }

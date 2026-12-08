@@ -32,7 +32,16 @@ public final class FavWeather: ObservableObject {
     /// Saved cities' forecasts, by `WeatherPlace.id`
     @Published public private(set) var forecasts: [String: WeatherForecast] = [:]
 
+    /// Saved cities (by `WeatherPlace.id`) whose last fetch failed with
+    /// nothing to show: their card offers a retry instead of spinning
+    @Published public private(set) var failedPlaces: Set<String> = []
+    /// The same for the My Location row
+    @Published public private(set) var hereFailed = false
+
     private var cache: [String: WeatherForecast] = [:]
+    /// Forecasts kept from earlier opens (on disk), shown while the new ones
+    /// load; see `WeatherCachePolicy.isShowable`
+    private var kept: [String: WeatherForecast] = FavWeather.loadKept()
     private var inFlight: [String: Task<WeatherForecast, Error>] = [:]
     /// The account's `weather` document (2026-11-01): choices made on this
     /// phone go up to it, and a reinstall or another phone comes back to them
@@ -110,15 +119,25 @@ public final class FavWeather: ObservableObject {
             return
         }
         locationUnavailable = false
+        if here == nil { here = keptForecast(latitude: spot.latitude, longitude: spot.longitude) }
         if let f = try? await forecast(latitude: spot.latitude, longitude: spot.longitude, name: nil, force: force) {
             here = f
+            hereFailed = false
+        } else {
+            hereFailed = here == nil
         }
     }
 
     /// One place's forecast (a saved city, or one being previewed from search).
     @discardableResult
     public func refresh(place: WeatherPlace, force: Bool = false) async -> WeatherForecast? {
+        // The last forecast we had for it shows at once; the new one replaces it
+        if forecasts[place.id] == nil, let last = keptForecast(latitude: place.latitude, longitude: place.longitude) {
+            forecasts[place.id] = last
+        }
+        failedPlaces.remove(place.id)
         guard let f = try? await forecast(latitude: place.latitude, longitude: place.longitude, name: place.name, force: force) else {
+            if forecasts[place.id] == nil { failedPlaces.insert(place.id) }
             return forecasts[place.id]
         }
         forecasts[place.id] = f
@@ -148,6 +167,7 @@ public final class FavWeather: ObservableObject {
     public func removePlace(_ place: WeatherPlace) {
         update { $0.removePlace(place) }
         forecasts[place.id] = nil
+        failedPlaces.remove(place.id)
     }
     public func movePlaces(from source: IndexSet, to destination: Int) { update { $0.movePlaces(from: source, to: destination) } }
 
@@ -166,12 +186,40 @@ public final class FavWeather: ObservableObject {
         let key = WeatherCachePolicy.key(latitude: latitude, longitude: longitude)
         if !force, let hit = cache[key], WeatherCachePolicy.isFresh(hit.fetchedAt) { return hit }
         if let running = inFlight[key] { return try await running.value }
-        let task = Task { try await Self.fetch(latitude: latitude, longitude: longitude, name: name) }
+        let task = Task { try await Self.fetchWithRetry(latitude: latitude, longitude: longitude, name: name) }
         inFlight[key] = task
         defer { inFlight[key] = nil }
         let result = try await task.value
         cache[key] = result
+        kept[key] = result
+        saveKept()
         return result
+    }
+
+    // MARK: - Kept forecasts
+
+    private func keptForecast(latitude: Double, longitude: Double) -> WeatherForecast? {
+        guard let last = kept[WeatherCachePolicy.key(latitude: latitude, longitude: longitude)],
+              WeatherCachePolicy.isShowable(last.fetchedAt) else { return nil }
+        return last
+    }
+
+    nonisolated private static var keptURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("favweather-forecasts.json")
+    }
+
+    nonisolated private static func loadKept() -> [String: WeatherForecast] {
+        guard let url = keptURL, let data = try? Data(contentsOf: url),
+              let all = try? JSONDecoder().decode([String: WeatherForecast].self, from: data) else { return [:] }
+        return all.filter { WeatherCachePolicy.isShowable($0.value.fetchedAt) }
+    }
+
+    /// A cache, so losing it costs one spinner: written whole, old entries dropped
+    private func saveKept() {
+        kept = kept.filter { WeatherCachePolicy.isShowable($0.value.fetchedAt) }
+        guard let url = Self.keptURL, let data = try? JSONEncoder().encode(kept) else { return }
+        try? data.write(to: url, options: .atomic)
     }
 
     private func publishHeader(_ f: WeatherForecast) {
@@ -182,6 +230,34 @@ public final class FavWeather: ObservableObject {
     }
 
     // MARK: - WeatherKit
+
+    private struct TimedOut: Error {}
+
+    /// `fetch`, tried again once after a short wait; each try has a time
+    /// limit, so a stalled request ends instead of holding its card forever.
+    nonisolated private static func fetchWithRetry(latitude: Double, longitude: Double, name: String?) async throws -> WeatherForecast {
+        var lastError: Error = TimedOut()
+        for (index, limit) in WeatherCachePolicy.tryTimeouts.enumerated() {
+            if index > 0 { try await Task.sleep(nanoseconds: UInt64(WeatherCachePolicy.retryWait * 1_000_000_000)) }
+            do {
+                return try await withThrowingTaskGroup(of: WeatherForecast.self) { group in
+                    group.addTask { try await fetch(latitude: latitude, longitude: longitude, name: name) }
+                    group.addTask {
+                        try await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+                        throw TimedOut()
+                    }
+                    defer { group.cancelAll() }
+                    guard let first = try await group.next() else { throw TimedOut() }
+                    return first
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
 
     nonisolated private static func fetch(latitude: Double, longitude: Double, name: String?) async throws -> WeatherForecast {
         let location = CLLocation(latitude: latitude, longitude: longitude)

@@ -214,6 +214,20 @@ public enum WeatherCachePolicy {
     public static func isFresh(_ fetchedAt: Date, now: Date = Date()) -> Bool {
         now.timeIntervalSince(fetchedAt) < freshFor && now >= fetchedAt
     }
+
+    /// A forecast kept from an earlier open may stand in while the new one
+    /// loads (a city never opens on a spinner), but only this long: older
+    /// than that it would pass off stale weather as now.
+    public static let showableFor: TimeInterval = 6 * 60 * 60
+    public static func isShowable(_ fetchedAt: Date, now: Date = Date()) -> Bool {
+        now.timeIntervalSince(fetchedAt) < showableFor && now >= fetchedAt
+    }
+
+    /// One fetch: a first try, then one more after a short wait (Wes,
+    /// 2026-12-08: four cities sat on "Getting the weather…" until he pulled
+    /// down). Each try gives up after its time limit instead of hanging.
+    public static let tryTimeouts: [TimeInterval] = [12, 20]
+    public static let retryWait: TimeInterval = 1.5
 }
 
 /// Which side wins when the account's weather document loads (2026-11-01).

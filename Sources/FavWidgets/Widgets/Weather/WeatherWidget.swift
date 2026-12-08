@@ -93,11 +93,17 @@ struct WeatherFullView: View {
             } else {
                 List {
                     Section {
-                        Button { opened = .current } label: {
+                        Button {
+                            // Couldn't load: the tap tries again instead of opening an empty page
+                            if weather.here == nil, weather.hereFailed {
+                                Task { await weather.refreshHere(force: true) { await context.host.currentLocation() } }
+                            } else { opened = .current }
+                        } label: {
                             WeatherCityCard(title: weather.here?.placeName ?? "My Location",
                                             subtitle: weather.here?.placeName == nil ? nil : "My Location",
                                             forecast: weather.here, unit: unit,
-                                            fallback: weather.locationUnavailable ? "Turn on Location for FavCircles" : "Getting the weather\u{2026}")
+                                            fallback: weather.locationUnavailable ? "Turn on Location for FavCircles" : "Getting the weather\u{2026}",
+                                            failed: weather.hereFailed && !weather.locationUnavailable)
                         }
                         .buttonStyle(.plain)
                         .weatherCardRow()
@@ -105,11 +111,16 @@ struct WeatherFullView: View {
                         .deleteDisabled(true)
 
                         ForEach(weather.prefs.savedPlaces) { place in
-                            Button { opened = .saved(place) } label: {
+                            Button {
+                                if weather.forecasts[place.id] == nil, weather.failedPlaces.contains(place.id) {
+                                    Task { await weather.refresh(place: place, force: true) }
+                                } else { opened = .saved(place) }
+                            } label: {
                                 WeatherCityCard(title: place.name.components(separatedBy: ",").first ?? place.name,
                                                 subtitle: place.timeZone.map { WeatherClock.localTime(in: $0) },
                                                 forecast: weather.forecasts[place.id], unit: unit,
-                                                fallback: "Getting the weather\u{2026}")
+                                                fallback: "Getting the weather\u{2026}",
+                                                failed: weather.failedPlaces.contains(place.id))
                             }
                             .buttonStyle(.plain)
                             .weatherCardRow()
@@ -260,6 +271,8 @@ struct WeatherCityCard: View {
     let forecast: WeatherForecast?
     let unit: WeatherUnit
     let fallback: String
+    /// The fetch failed and there's no earlier forecast: say so, offer the retry
+    var failed: Bool = false
 
     var body: some View {
         let sky = WeatherSky.from(symbol: forecast?.now.symbol ?? "cloud")
@@ -268,7 +281,7 @@ struct WeatherCityCard: View {
                 Text(title).font(.system(size: 24, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 if let subtitle { Text(subtitle).font(.system(size: 14, weight: .semibold)).opacity(0.85) }
                 Spacer(minLength: 14)
-                Text(forecast?.now.condition ?? fallback).font(.system(size: 15, weight: .medium)).opacity(0.9).lineLimit(1)
+                Text(forecast?.now.condition ?? (failed ? "Couldn\u{2019}t load. Tap to try again" : fallback)).font(.system(size: 15, weight: .medium)).opacity(0.9).lineLimit(1)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -279,6 +292,8 @@ struct WeatherCityCard: View {
                         Text("H:\(WeatherFormat.temp(today.highC, unit))  L:\(WeatherFormat.temp(today.lowC, unit))")
                             .font(.system(size: 15, weight: .semibold))
                     }
+                } else if failed {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .semibold))
                 } else {
                     ProgressView().tint(.white)
                 }
