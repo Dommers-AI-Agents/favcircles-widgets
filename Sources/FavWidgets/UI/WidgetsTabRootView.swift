@@ -35,13 +35,38 @@ public struct WidgetsTabRootView: View {
                                 .frame(height: 160)
                                 .moveDisabled(true)
                         }
-                        if model.layout == .tiles {
+                        if model.layout == .tiles && model.showsGroups {
+                            // Grouped tiles (Wes, 2026-12-08): a header, then
+                            // that group's grid; drag stays inside the group
+                            ForEach(model.visibleGroups, id: \.category) { group in
+                                groupHeader(group.category)
+                                    .moveDisabled(true)
+                                tileGrid(group.descriptors)
+                                    .moveDisabled(true)
+                            }
+                        } else if model.layout == .tiles {
                             // Tiles (Wes, 2026-11-20): a grid so more widgets fit
                             // on one screen. Press, hold and drag a tile to move
                             // it (2026-12-01); the List's own reordering can't
                             // reach inside one row, so the grid does its own.
-                            tileGrid
+                            tileGrid(model.visible)
                                 .moveDisabled(true)
+                        } else if model.showsGroups {
+                            // Grouped cards: press, hold and drag inside a group
+                            ForEach(model.visibleGroups, id: \.category) { group in
+                                groupHeader(group.category)
+                                    .moveDisabled(true)
+                                ForEach(group.descriptors) { descriptor in
+                                    if let widget = model.widget(for: descriptor) {
+                                        widget.makeCardView(context: model.context(for: descriptor))
+                                            .id(descriptor.id)
+                                    }
+                                }
+                                .onMove { source, destination in
+                                    model.moveVisibleInGroup(group.category, from: source, to: destination)
+                                    model.host.haptic(.light)
+                                }
+                            }
                         } else {
                             ForEach(model.visible) { descriptor in
                                 if let widget = model.widget(for: descriptor) {
@@ -169,11 +194,27 @@ public struct WidgetsTabRootView: View {
         .padding(.top, 4)
     }
 
+    /// A group's name over its widgets on the tab.
+    private func groupHeader(_ category: FavWidgetCategory) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: category.symbolName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(model.theme.primary)
+            Text(category.title)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(model.theme.label)
+            Spacer()
+        }
+        .padding(.top, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     /// Two tiles across: the widget's symbol, name and what it does. Tap opens it.
-    private var tileGrid: some View {
+    private func tileGrid(_ descriptors: [FavWidgetDescriptor]) -> some View {
         let theme = model.theme
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(model.visible) { descriptor in
+            ForEach(descriptors) { descriptor in
                 Button {
                     draggingTile = nil
                     let context = model.context(for: descriptor)
@@ -230,10 +271,13 @@ public struct WidgetsTabRootView: View {
 
     /// VoiceOver: "Move earlier" / "Move later" on a tile.
     private func moveTile(_ id: String, by step: Int) {
-        guard let i = model.visible.firstIndex(where: { $0.id == id }) else { return }
+        // Grouped, the neighbours are the tile's own group
+        let category = model.visible.first(where: { $0.id == id })?.category
+        let row = model.showsGroups ? model.visible.filter { $0.category == category } : model.visible
+        guard let i = row.firstIndex(where: { $0.id == id }) else { return }
         let j = i + step
-        guard model.visible.indices.contains(j) else { return }
-        model.moveVisible(id: id, over: model.visible[j].id)
+        guard row.indices.contains(j) else { return }
+        model.moveVisible(id: id, over: row[j].id)
         model.finishTileReorder()
     }
 }

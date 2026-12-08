@@ -42,6 +42,7 @@ struct StoreWidgetTabTests {
 
     @Test func tileDragTakesTheSpotItIsDraggedOver() {
         let model = WidgetsTabModel(host: host())
+        model.setShowsGroups(false)   // the flat tab: any tile onto any other
         let ids = model.visible.map(\.id)
         guard ids.count >= 3 else { return }
         // Forward: the first tile onto the third takes the third's spot
@@ -56,6 +57,21 @@ struct StoreWidgetTabTests {
         #expect(model.visible.map(\.id) == ids)
         // The list view sees the same order
         #expect(model.ordered.filter { ids.contains($0.id) }.map(\.id) == ids)
+    }
+
+    /// Grouped tab (2026-12-08): a tile moves inside its group, never into another.
+    @Test func groupedTileDragStaysInItsGroup() {
+        let model = WidgetsTabModel(host: host())
+        #expect(model.showsGroups)
+        let groups = model.visibleGroups
+        guard let multi = groups.first(where: { $0.descriptors.count >= 2 }),
+              let other = groups.first(where: { $0.category != multi.category }) else { return }
+        let before = model.visible.map(\.id)
+        model.moveVisible(id: multi.descriptors[0].id, over: other.descriptors[0].id)
+        #expect(model.visible.map(\.id) == before)
+        model.moveVisible(id: multi.descriptors[0].id, over: multi.descriptors[1].id)
+        let after = model.visibleGroups.first(where: { $0.category == multi.category })!.descriptors.map(\.id)
+        #expect(Array(after.prefix(2)) == [multi.descriptors[1].id, multi.descriptors[0].id])
     }
 
     @Test func unknownNonStoreIdDoesNotResolve() async {

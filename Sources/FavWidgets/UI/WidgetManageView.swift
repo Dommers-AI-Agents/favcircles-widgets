@@ -15,6 +15,15 @@ public struct WidgetManageView: View {
         let theme = model.theme
         let groups = FavWidgetCategory.grouped(model.ordered)
         List {
+            Section {
+                Toggle("Group widgets on the tab", isOn: Binding(
+                    get: { prefs.model.showsGroups },
+                    set: { model.setShowsGroups($0) }
+                ))
+                .tint(theme.primary)
+            } footer: {
+                Text("Off shows them in one list, in your order.")
+            }
             // Grouped (Wes, 2026-12-07): one section per FavWidgetCategory, in
             // its order; drag reorders inside a group
             ForEach(groups, id: \.category) { group in

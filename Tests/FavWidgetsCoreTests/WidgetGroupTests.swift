@@ -34,3 +34,19 @@ final class WidgetGroupTests: XCTestCase {
         XCTAssertEqual(FavWidgetCategory.grouped([d("a", .sleep)]).map(\.category), [.sleep])
     }
 }
+
+/// Group headers on the tab (Wes, 2026-12-08): on unless turned off in Manage.
+final class GroupedTabPreferenceTests: XCTestCase {
+    func testOnByDefaultIncludingOlderDocuments() throws {
+        XCTAssertTrue(WidgetPreferences().showsGroups)
+        let old = Data(#"{"order":["water"],"disabled":[],"seenHints":[]}"#.utf8)
+        XCTAssertTrue(try JSONDecoder().decode(WidgetPreferences.self, from: old).showsGroups)
+    }
+
+    func testOffSurvivesMergeLocalWins() {
+        let off = WidgetPreferences(groupedTab: false)
+        XCTAssertFalse(WidgetPreferences.merge(local: off, remote: WidgetPreferences()).showsGroups)
+        XCTAssertFalse(WidgetPreferences.merge(local: WidgetPreferences(), remote: off).showsGroups)
+        XCTAssertTrue(WidgetPreferences.merge(local: WidgetPreferences(groupedTab: true), remote: off).showsGroups)
+    }
+}

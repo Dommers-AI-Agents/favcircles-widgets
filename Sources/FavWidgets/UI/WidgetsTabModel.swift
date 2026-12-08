@@ -308,6 +308,31 @@ public final class WidgetsTabModel: ObservableObject {
         recomputeVisible()
     }
 
+    /// Group headers on the tab (Wes, 2026-12-08); off = the flat tab.
+    public var showsGroups: Bool { prefs.model.showsGroups }
+
+    public func setShowsGroups(_ on: Bool) {
+        prefs.update { $0.groupedTab = on }
+        objectWillChange.send()
+        host.track(WidgetAnalyticsEvent("widgets_grouped", ["on": on ? "1" : "0"]))
+    }
+
+    /// The tab's widgets under their groups, in group order.
+    public var visibleGroups: [(category: FavWidgetCategory, descriptors: [FavWidgetDescriptor])] {
+        FavWidgetCategory.grouped(visible)
+    }
+
+    /// Reorder inside one group on the tab, where offsets refer to that
+    /// group's widgets that are on.
+    public func moveVisibleInGroup(_ category: FavWidgetCategory, from source: IndexSet, to destination: Int) {
+        let next = WidgetOrdering.movingVisible(all: ordered.map(\.id),
+                                                visibleIds: visible.filter { $0.category == category }.map(\.id),
+                                                fromOffsets: source, toOffset: destination)
+        prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: next) }
+        host.track(WidgetAnalyticsEvent("widget_reordered", ["group": category.rawValue]))
+        recomputeVisible()
+    }
+
     /// Tile drag (Wes, 2026-12-01: "why can't i drag and drop to reorder the
     /// widgets in the tile view?"): puts `id` where `targetId` is now, the
     /// way a Home Screen icon takes the spot it's dragged over. Same saved
@@ -316,6 +341,8 @@ public final class WidgetsTabModel: ObservableObject {
         guard id != targetId,
               let from = visible.firstIndex(where: { $0.id == id }),
               let to = visible.firstIndex(where: { $0.id == targetId }) else { return }
+        // Grouped, a widget stays in its own group
+        if showsGroups && visible[from].category != visible[to].category { return }
         let next = WidgetOrdering.movingVisible(all: ordered.map(\.id), visibleIds: visible.map(\.id),
                                                 fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         prefs.update { $0.order = WidgetOrdering.preservingUnknown(previous: $0.order, reordered: next) }

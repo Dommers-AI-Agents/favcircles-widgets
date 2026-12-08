@@ -19,15 +19,22 @@ public struct WidgetPreferences: WidgetModel {
     /// Store widgets the customer shows as their own card instead of inside
     /// the "My Stores" stack (2026-11-30). Optional so older documents decode.
     public var promotedStores: Set<String>?
+    /// The tab shows its widgets under their group headers (Wes, 2026-12-08:
+    /// "I don't see any categories"). nil = on; off is the flat tab from
+    /// before, chosen in Manage. Optional so older documents decode.
+    public var groupedTab: Bool?
 
     public init(order: [String] = [], disabled: Set<String> = [], seenHints: Set<String> = [], layout: WidgetTabLayout? = nil,
-                promotedStores: Set<String>? = nil) {
+                promotedStores: Set<String>? = nil, groupedTab: Bool? = nil) {
         self.order = order
         self.disabled = disabled
         self.seenHints = seenHints
         self.layout = layout
         self.promotedStores = promotedStores
+        self.groupedTab = groupedTab
     }
+
+    public var showsGroups: Bool { groupedTab ?? true }
 
     public func isPromoted(_ storeId: String) -> Bool { promotedStores?.contains(storeId) ?? false }
 
@@ -45,7 +52,8 @@ public struct WidgetPreferences: WidgetModel {
         // Layout: local wins. Hints: union, a dismissed hint stays dismissed.
         WidgetPreferences(order: local.order, disabled: local.disabled,
                           seenHints: local.seenHints.union(remote.seenHints), layout: local.layout ?? remote.layout,
-                          promotedStores: local.promotedStores ?? remote.promotedStores)
+                          promotedStores: local.promotedStores ?? remote.promotedStores,
+                          groupedTab: local.groupedTab ?? remote.groupedTab)
     }
 
     public func isEnabled(_ descriptor: FavWidgetDescriptor) -> Bool {
