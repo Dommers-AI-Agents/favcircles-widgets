@@ -3,6 +3,8 @@ import FavWidgetsCore
 
 /// Heartbeat: measure your pulse with a fingertip over the camera, or live
 /// from a Bluetooth strap. Readings log into monthly shards.
+/// Since 2026-12-11 the Heart tab of Health & Body; no longer registered on
+/// its own. Documents keep the id "heartbeat", so readings carry over.
 public struct HeartbeatWidget: FavWidget {
     public init() {}
 

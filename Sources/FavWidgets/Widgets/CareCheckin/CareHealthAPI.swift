@@ -31,6 +31,11 @@ enum CareHealthAPI {
         _ = try await context.apiData(.post, "widgets/health/oura/sync")
     }
 
+    /// Health & Body notes to yourself (opt-in pushes); the zone dates them.
+    static func setNotes(context: WidgetContext, enabled: Bool) async throws {
+        _ = try await context.apiData(.put, "widgets/health/prefs", body: ["notify": enabled, "timezone": TimeZone.current.identifier])
+    }
+
     static func setSharing(context: WidgetContext, planId: String, enabled: Bool) async throws {
         _ = try await context.apiData(.put, "widgets/care/plans/\(planId)/health-sharing", body: ["enabled": enabled])
     }

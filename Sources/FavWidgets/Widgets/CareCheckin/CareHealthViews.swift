@@ -210,6 +210,10 @@ struct CareHealthDashboardView: View {
 
     let context: WidgetContext
     let source: Source
+    /// Shown above everything (Health & Body puts its sources and notes here)
+    var header: AnyView? = nil
+    /// Bumped by the header when a connection changes, to reload
+    var reloadKey: Int = 0
     @State private var dashboard: CareHealthDashboard?
     @State private var error: String?
     @State private var chart: CareHealthMetric = .sleepScore
@@ -223,6 +227,7 @@ struct CareHealthDashboardView: View {
         let theme = context.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let header { header }
                 if let dashboard {
                     if dashboard.sharing == false {
                         Text("\(dashboard.parentName ?? "They") hasn't shared their health on this check-in yet.")
@@ -248,7 +253,7 @@ struct CareHealthDashboardView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .widgetInlineNavigationTitle(title)
-        .task { await load() }
+        .task(id: reloadKey) { await load() }
         .refreshable { await load() }
     }
 

@@ -3,6 +3,9 @@ import FavWidgetsCore
 
 /// Sleep Score (Wes, 2026-10-08): last night scored 0–100 from Apple Health
 /// (or logged by hand), stages when the Watch has them, and trends.
+/// Since 2026-12-11 the Sleep tab of Health & Body ("Just make one integrated
+/// health & body widget"); no longer registered on its own. Its documents keep
+/// the id "sleep", so everyone's nights carry over untouched.
 public struct SleepWidget: FavWidget {
     public init() {}
 

@@ -54,9 +54,9 @@ public enum FavWidgetRegistry {
         SleepSoundsWidget(),
         CareCheckinWidget(),
         QuotesWidget(),
-        HeartbeatWidget(),
+        // Health & Body (2026-12-11): ring + Apple Health, with Sleep Score and Heartbeat inside
+        HealthBodyWidget(),
         MedsWidget(),
-        SleepWidget(),
         WakeUpWidget(),
         ParkingWidget(),
         PackagesWidget(),

@@ -122,7 +122,12 @@ public struct CareHealthStatus: Codable, Equatable, Sendable {
         public var sharing: Bool
         public var id: String { planId }
     }
+    public struct Prefs: Codable, Equatable, Sendable {
+        /// Health & Body notes to yourself (opt-in pushes)
+        public var notify: Bool
+    }
     public var connections: CareHealthConnections
+    public var prefs: Prefs?
     public var plans: [PlanSharing]
 }
 
