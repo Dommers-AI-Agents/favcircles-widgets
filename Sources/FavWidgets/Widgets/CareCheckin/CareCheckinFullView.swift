@@ -15,6 +15,8 @@ struct CareCheckinFullView: View {
     @State private var profilePlan: CarePlan?
     /// An answer opened from its push (or the answers list)
     @State private var openAnswer: CareAnswerRef?
+    /// A health heads-up tapped: that plan's health dashboard
+    @State private var healthPlan: CareAnswerRef?
     @State private var bannerStyle: CareBannerTip.BannerStyle = .unknown
     @AppStorage("care.bannerTip.dismissed") private var bannerTipDismissed = false
     @Environment(\.scenePhase) private var scenePhase
@@ -60,6 +62,7 @@ struct CareCheckinFullView: View {
         .widgetInlineNavigationTitle(context.descriptor.title)
         .task { await store.loadIfNeeded(context: context) }
         .task { await openLaunchedAnswer() }
+        .task { await openLaunchedHealth() }
         .task { bannerStyle = await Self.readBannerStyle() }
         // Back from Settings: the tip goes once banners are Persistent
         .onChange(of: scenePhase) { phase in
@@ -74,6 +77,19 @@ struct CareCheckinFullView: View {
         .sheet(item: $detailPlan) { plan in CarePlanDetailView(context: context, store: store, planId: plan.planId) }
         .sheet(item: $profilePlan) { plan in CareProfileSheet(context: context, store: store, plan: plan) }
         .sheet(item: $openAnswer) { ref in CareAnswerDetailView(context: context, store: store, askId: ref.id) }
+        .sheet(item: $healthPlan) { ref in
+            NavigationStack {
+                CareHealthDashboardView(context: context, source: .plan(ref.id, store.plans?.following.first { $0.planId == ref.id }?.parentName ?? "Their"))
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { healthPlan = nil } } }
+            }
+        }
+    }
+
+    /// A health heads-up push ("Heads up · Dad: Rough night…") was tapped: the dashboard, at once
+    private func openLaunchedHealth() async {
+        guard let planId = context.launchCareHealthPlanId else { return }
+        context.launchCareHealthPlanId = nil
+        await context.presentLaunched { healthPlan = CareAnswerRef(id: planId) }
     }
 
     /// "Sal: Sleep 6/10" (or a reaction/comment on it) was tapped: open that
@@ -316,6 +332,9 @@ struct CareCheckinFullView: View {
             CareReactionPushesToggle(context: context, plan: plan)
             Divider().padding(.vertical, 4)
             whoSeesMyAnswers(plan: plan)
+            // Their Oura ring / Apple Health, shared by their choice (Wes, 2026-12-11)
+            Divider().padding(.vertical, 4)
+            CareHealthSharingView(context: context, plan: plan)
             Button("Stop these check-ins") {
                 run("end-\(plan.planId)") {
                     try await CareAPI.endPlan(context: context, planId: plan.planId)

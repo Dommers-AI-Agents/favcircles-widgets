@@ -31,6 +31,7 @@ struct CarePlanDetailView: View {
                 if let plan {
                     VStack(alignment: .leading, spacing: 22) {
                         statusBlock(plan)
+                        CareHealthCard(context: context, plan: plan)
                         if let line = CareCopy.needsUpdateLine(plan) { notice(line, symbol: "arrow.down.circle") }
                         familyBlock(plan)
                         if plan.isOwner || plan.hasProfile { profileBlock(plan) }

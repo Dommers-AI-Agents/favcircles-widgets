@@ -114,6 +114,8 @@ public final class WidgetContext: ObservableObject {
     public var launchWorkoutPostId: String?
     /// Brew Journal: a rating to open (a cheer or comment push).
     public var launchBrewsRatingId: String?
+    /// How Are You: a health heads-up opens that plan's health dashboard.
+    public var launchCareHealthPlanId: String?
 
     /// A drink the host wants shown (a friend's sent drink, tapped in chat).
     /// The drink page reads and clears it on appear and opens that recipe.
@@ -186,7 +188,7 @@ public final class WidgetContext: ObservableObject {
             || launchEventToken != nil || launchEventId != nil || launchRunId != nil || launchRunToken != nil
             || launchCareAskId != nil || launchFridgeMailCardId != nil || launchClubToken != nil
             || launchClubId != nil || launchDogPostId != nil || launchDailyDogId != nil
-            || launchMotivationVideoId != nil || launchBrewsRatingId != nil
+            || launchMotivationVideoId != nil || launchBrewsRatingId != nil || launchCareHealthPlanId != nil
     }
 
     /// Presents a launch target: `show` sets the sheet or cover's state. When
