@@ -21,12 +21,18 @@ struct StoreFullView: View {
     private var theme: WidgetTheme { context.theme }
     private var storeName: String { page.payload?.store.title ?? context.descriptor.title }
     private var coachKey: String { StoreWidgetIds.coachHintKey(context.descriptor.id) }
+    /// "Hold the icon" done. Kept apart from coachKey, which until 2026-12-14
+    /// meant held OR "Not now", so Not now ticked the last step and the card
+    /// came back on every visit.
+    private var coachHeldKey: String { coachKey + ".held" }
+    /// Put off with "Not now" (HintSnooze: 14, 30, 60 days, then for good).
+    @State private var coachSnoozed = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                if !coach.isComplete { coachCard }
+                if !coach.isComplete && !coachSnoozed { coachCard }
                 if let payload = page.payload {
                     if payload.sections.points { pointsCard(payload) }
                     if payload.sections.specials, !payload.specials.isEmpty { specialsSection(payload.specials) }
@@ -136,16 +142,22 @@ struct StoreFullView: View {
         let id = context.descriptor.id
         var state = StoreCoachState(pinned: context.host.isPinnedToAppIcon(widgetId: id)
                                         || context.host.isPinnedToAppIcon(widgetId: StoreWidgetIds.myStores),
-                                    triedHold: context.hasSeenHint(coachKey))
+                                    triedHold: context.hasSeenHint(coachHeldKey))
+        // Before 2026-12-14 Not now and "I tried it" both wrote coachKey:
+        // read it as one Not now, starting now
+        if context.hasSeenHint(coachKey) && !state.triedHold && context.hintSnooze(coachKey) == nil {
+            context.snoozeHint(coachKey)
+        }
         if context.launchedFromAppIcon {
             // They just did it: the hold landed them here
             context.launchedFromAppIcon = false
             state.pinned = true
             state.triedHold = true
-            context.markHintSeen(coachKey)
+            context.markHintSeen(coachHeldKey)
             context.track("store_coach_completed", ["via": "app_icon"])
         }
         coach = state
+        coachSnoozed = context.hintSnooze(coachKey)?.hides(at: Date()) ?? false
     }
 
     private var coachCard: some View {
@@ -158,10 +170,9 @@ struct StoreFullView: View {
             HStack {
                 Spacer()
                 Button("Not now") {
-                    context.markHintSeen(coachKey)
-                    coach.triedHold = true
-                    coach.pinned = true
-                    context.track("store_coach_dismissed")
+                    context.snoozeHint(coachKey)
+                    withAnimation(.easeInOut(duration: 0.2)) { coachSnoozed = true }
+                    context.track("store_coach_dismissed", ["times": String(context.hintSnooze(coachKey)?.count ?? 1)])
                 }
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
             }
@@ -227,7 +238,7 @@ struct StoreFullView: View {
                 }
                 .buttonStyle(.plain)
                 Button("I tried it") {
-                    context.markHintSeen(coachKey)
+                    context.markHintSeen(coachHeldKey)
                     coach.triedHold = true
                     context.track("store_coach_completed", ["via": "tapped"])
                 }

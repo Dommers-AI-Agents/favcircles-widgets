@@ -219,6 +219,9 @@ public final class WidgetContext: ObservableObject {
     /// Set by the tab: the account's dismissed-hint keys.
     public var hasSeenHint: (String) -> Bool = { _ in false }
     public var markHintSeen: (String) -> Void = { _ in }
+    /// Set by the tab: a nudge card put off with "Not now" (HintSnooze).
+    public var hintSnooze: (String) -> HintSnooze? = { _ in nil }
+    public var snoozeHint: (String) -> Void = { _ in }
     /// Set by the tab for store widgets: the store directory (add/remove,
     /// promote to its own card).
     public var stores: StoreWidgetDirectory?

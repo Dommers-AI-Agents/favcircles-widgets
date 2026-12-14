@@ -23,15 +23,19 @@ public struct WidgetPreferences: WidgetModel {
     /// "I don't see any categories"). nil = on; off is the flat tab from
     /// before, chosen in Manage. Optional so older documents decode.
     public var groupedTab: Bool?
+    /// Nudge cards put off with "Not now", by hint key (HintSnooze). Optional
+    /// so older documents decode.
+    public var hintSnoozes: [String: HintSnooze]?
 
     public init(order: [String] = [], disabled: Set<String> = [], seenHints: Set<String> = [], layout: WidgetTabLayout? = nil,
-                promotedStores: Set<String>? = nil, groupedTab: Bool? = nil) {
+                promotedStores: Set<String>? = nil, groupedTab: Bool? = nil, hintSnoozes: [String: HintSnooze]? = nil) {
         self.order = order
         self.disabled = disabled
         self.seenHints = seenHints
         self.layout = layout
         self.promotedStores = promotedStores
         self.groupedTab = groupedTab
+        self.hintSnoozes = hintSnoozes
     }
 
     public var showsGroups: Bool { groupedTab ?? true }
@@ -53,7 +57,17 @@ public struct WidgetPreferences: WidgetModel {
         WidgetPreferences(order: local.order, disabled: local.disabled,
                           seenHints: local.seenHints.union(remote.seenHints), layout: local.layout ?? remote.layout,
                           promotedStores: local.promotedStores ?? remote.promotedStores,
-                          groupedTab: local.groupedTab ?? remote.groupedTab)
+                          groupedTab: local.groupedTab ?? remote.groupedTab,
+                          hintSnoozes: mergedSnoozes(local.hintSnoozes, remote.hintSnoozes))
+    }
+
+    private static func mergedSnoozes(_ a: [String: HintSnooze]?, _ b: [String: HintSnooze]?) -> [String: HintSnooze]? {
+        guard a != nil || b != nil else { return nil }
+        var out: [String: HintSnooze] = [:]
+        for key in Set((a ?? [:]).keys).union((b ?? [:]).keys) {
+            out[key] = HintSnooze.merge(a?[key], b?[key])
+        }
+        return out
     }
 
     public func isEnabled(_ descriptor: FavWidgetDescriptor) -> Bool {

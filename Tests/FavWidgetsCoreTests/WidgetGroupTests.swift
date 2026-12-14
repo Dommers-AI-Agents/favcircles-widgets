@@ -50,3 +50,36 @@ final class GroupedTabPreferenceTests: XCTestCase {
         XCTAssertTrue(WidgetPreferences.merge(local: WidgetPreferences(groupedTab: true), remote: off).showsGroups)
     }
 }
+
+/// "Not now" on a nudge card (Wes, 2026-12-14): remembered, back once in a while.
+final class HintSnoozeTests: XCTestCase {
+    private let cal = Calendar(identifier: .gregorian)
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private func days(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: t0)! }
+
+    func testBackAfter14ThenThirtyThenSixtyDaysThenNever() {
+        let first = HintSnooze.after(nil, now: t0, calendar: cal)
+        XCTAssertEqual(first.count, 1)
+        XCTAssertTrue(first.hides(at: days(13)))
+        XCTAssertFalse(first.hides(at: days(14)))
+        let second = HintSnooze.after(first, now: days(14), calendar: cal)
+        XCTAssertTrue(second.hides(at: days(14 + 29)))
+        XCTAssertFalse(second.hides(at: days(14 + 30)))
+        let third = HintSnooze.after(second, now: days(44), calendar: cal)
+        XCTAssertFalse(third.hides(at: days(44 + 60)))
+        let fourth = HintSnooze.after(third, now: days(104), calendar: cal)
+        XCTAssertNil(fourth.until)
+        XCTAssertTrue(fourth.hides(at: days(10_000)))
+    }
+
+    func testSyncKeepsTheMoreDismissedSideAndOlderDocumentsDecode() throws {
+        let once = HintSnooze(count: 1, until: days(14))
+        let twice = HintSnooze(count: 2, until: days(30))
+        let merged = WidgetPreferences.merge(local: WidgetPreferences(hintSnoozes: ["k": once]),
+                                             remote: WidgetPreferences(hintSnoozes: ["k": twice, "j": once]))
+        XCTAssertEqual(merged.hintSnoozes?["k"], twice)
+        XCTAssertEqual(merged.hintSnoozes?["j"], once)
+        let old = Data(#"{"order":[],"disabled":[],"seenHints":["store-coach:store-k"]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(WidgetPreferences.self, from: old).hintSnoozes)
+    }
+}

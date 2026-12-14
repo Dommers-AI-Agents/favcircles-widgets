@@ -126,6 +126,8 @@ public final class WidgetsTabModel: ObservableObject {
         context.stores = stores
         context.hasSeenHint = { [weak self] key in self?.hasSeenHint(key) ?? false }
         context.markHintSeen = { [weak self] key in self?.markHintSeen(key) }
+        context.hintSnooze = { [weak self] key in self?.prefs.model.hintSnoozes?[key] }
+        context.snoozeHint = { [weak self] key in self?.snoozeHint(key) }
         context.openWidget = { [weak self] id in
             guard let self, let target = self.widget(id: id) else { return }
             self.context(for: target.descriptor).openFullView()
@@ -368,6 +370,15 @@ public final class WidgetsTabModel: ObservableObject {
 
     public func markHintSeen(_ key: String) {
         prefs.update { $0.seenHints.insert(key) }
+    }
+
+    /// "Not now" on a nudge card: hidden for 14, 30, then 60 days, then for good.
+    public func snoozeHint(_ key: String, now: Date = Date()) {
+        prefs.update {
+            var all = $0.hintSnoozes ?? [:]
+            all[key] = HintSnooze.after(all[key], now: now)
+            $0.hintSnoozes = all
+        }
     }
 }
 
