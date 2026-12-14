@@ -99,8 +99,13 @@ struct StoreCardView: View {
 
     var body: some View {
         let theme = context.theme
-        let action: WidgetQuickAction? = page.payload?.sections.redeem == true
-            ? WidgetQuickAction("Code", symbolName: "ticket") { context.openFullView() } : nil
+        // Enter, like walking into the store (Wes, 2026-12-14: "Entering a
+        // code isn't the point of the store widget"); every store, whatever
+        // sections it turned on
+        let action = WidgetQuickAction("Enter", symbolName: "door.left.hand.open") {
+            context.track("widget_opened", ["from": "enter"])
+            context.openFullView()
+        }
         WidgetCard(context: context, action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(StoreWidgetCopy.cardLine(page.payload, fallback: context.descriptor.subtitle))
