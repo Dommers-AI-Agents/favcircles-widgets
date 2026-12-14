@@ -27,6 +27,8 @@ struct StoreFullView: View {
     private var coachHeldKey: String { coachKey + ".held" }
     /// Put off with "Not now" (HintSnooze: 14, 30, 60 days, then for good).
     @State private var coachSnoozed = false
+    /// Drives the Pin to Home Screen bar; re-read when pins change anywhere.
+    @State private var pinnedToIcon = false
 
     var body: some View {
         ScrollView {
@@ -34,6 +36,7 @@ struct StoreFullView: View {
                 header
                 if !coach.isComplete && !coachSnoozed { coachCard }
                 if let payload = page.payload {
+                    pinBar
                     if payload.sections.points { pointsCard(payload) }
                     if payload.sections.specials, !payload.specials.isEmpty { specialsSection(payload.specials) }
                     if payload.sections.garage {
@@ -136,6 +139,68 @@ struct StoreFullView: View {
         }
     }
 
+    // MARK: - Pin to Home Screen bar
+
+    /// Pinned to the app icon's hold menu: this store, or My Stores (the hold
+    /// lands there, one tap from here).
+    private var isPinnedToIcon: Bool {
+        context.host.isPinnedToAppIcon(widgetId: context.descriptor.id)
+            || context.host.isPinnedToAppIcon(widgetId: StoreWidgetIds.myStores)
+    }
+
+    /// Above the points, on every store page (Wes, 2026-12-14: "pinning a
+    /// store to the iOS icon is important for store widgets… more pronounced
+    /// than just the pin at the top"). Not pinned: a solid bar that pins.
+    /// Pinned: a quiet one that shows how the hold works.
+    private var pinBar: some View {
+        let pinned = pinnedToIcon
+        return Button {
+            if pinned {
+                showsHoldDemo = true
+                context.track("store_pinbar_demo")
+            } else {
+                context.track("store_pinbar_tapped")
+                context.host.pinToAppIcon(widgetId: context.descriptor.id, title: storeName) { done in
+                    pinnedToIcon = done || isPinnedToIcon
+                    if done { coach.pinned = true }
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: pinned ? "checkmark.circle.fill" : "pin.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(pinned ? context.accent : .white)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pinned ? "On your Home Screen" : "Pin to Home Screen")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(pinned ? theme.label : .white)
+                    Text(pinned ? "Hold the FavCircles icon, then tap \(storeName)"
+                                : "Hold the FavCircles icon to jump straight to \(storeName)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(pinned ? theme.secondaryLabel : .white.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: pinned ? "hand.tap" : "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(pinned ? theme.secondaryLabel : .white.opacity(0.9))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous)
+                .fill(pinned ? theme.secondaryBackground : context.accent))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(pinned ? "Shows how to open this store from the app icon" : "Adds this store to the FavCircles icon's hold menu")
+        // The pin at the top, Manage and Settings pin through the app; it
+        // posts this (the app's Notification.Name.widgetIconPinsChanged)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("widgetIconPinsChanged"))) { _ in
+            pinnedToIcon = isPinnedToIcon
+            coach.pinned = pinnedToIcon
+        }
+    }
+
     // MARK: - Coach (install → widget → pin → hold)
 
     private func loadCoach() {
@@ -157,6 +222,7 @@ struct StoreFullView: View {
             context.track("store_coach_completed", ["via": "app_icon"])
         }
         coach = state
+        pinnedToIcon = state.pinned
         coachSnoozed = context.hintSnooze(coachKey)?.hides(at: Date()) ?? false
     }
 
