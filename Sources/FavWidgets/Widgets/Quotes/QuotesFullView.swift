@@ -15,7 +15,11 @@ struct QuotesFullView: View {
         let theme = context.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if let quote = store.today { todayCard(quote, theme: theme) }
+                if let quote = store.today {
+                    todayCard(quote, theme: theme)
+                } else if !store.preview.isEmpty {
+                    previewSection(theme: theme)
+                }
                 browseRow(theme: theme)
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -162,6 +166,35 @@ struct QuotesFullView: View {
         // Opens on the quote that actually went out. Sends recorded before
         // the reel existed carry no id, and open wherever the server starts.
         .onTapGesture { reelStart = .some(quote.id) }
+    }
+
+    /// Someone who hasn't been sent a quote yet sees a few real ones, the
+    /// first one big, each opening the reel on itself.
+    private func previewSection(theme: WidgetTheme) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            WidgetUI.header("A few to start you off", theme: theme)
+            ForEach(Array(store.preview.enumerated()), id: \.element.id) { index, quote in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(quote.text)
+                        .font(.system(size: index == 0 ? 19 : 15, weight: index == 0 ? .medium : .regular))
+                        .foregroundStyle(theme.label)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let author = quote.author, !author.isEmpty {
+                        Text("— \(author)").font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
+                    }
+                }
+                .padding(index == 0 ? 16 : 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(index == 0 ? context.accent.opacity(0.10) : theme.secondaryBackground))
+                .contentShape(Rectangle())
+                .onTapGesture { reelStart = .some(quote.id) }
+            }
+            if !store.prefs.enabled {
+                Text("Turn on Send me quotes below to get one like these every day.")
+                    .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+            }
+        }
     }
 
     private func topics(theme: WidgetTheme) -> some View {

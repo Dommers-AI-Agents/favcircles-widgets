@@ -34,6 +34,10 @@ final class QuotesStore: RemoteStore {
     @Published var prefs = QuoteSettings()
     @Published var categories: [QuoteCategory] = []
     @Published var today: DailyQuote?
+    /// A few real quotes for someone who hasn't been sent one yet, so the
+    /// page shows what it's about instead of a switch on a blank page
+    /// (Wes, 2026-12-18: "Why is this view mostly blank?")
+    @Published var preview: [QuoteReelItem] = []
 
     /// Lives with the widget's context like the other stores (a static
     /// dictionary here used to outlive the context and never emptied).
@@ -43,10 +47,20 @@ final class QuotesStore: RemoteStore {
 
     func loadIfNeeded(context: WidgetContext) async {
         await loadIfNeeded { self.apply(try await QuotesAPI.settings(context: context)) }
+        await loadPreviewIfNeeded(context: context)
     }
 
     func load(context: WidgetContext) async {
         await load { self.apply(try await QuotesAPI.settings(context: context)) }
+        await loadPreviewIfNeeded(context: context)
+    }
+
+    /// Never sent a quote: the first few from the reel stand in.
+    private func loadPreviewIfNeeded(context: WidgetContext) async {
+        guard today == nil, preview.isEmpty else { return }
+        if let feed = try? await QuotesAPI.feed(context: context, start: nil) {
+            preview = Array(feed.quotes.prefix(3))
+        }
     }
 
     func apply(_ response: QuoteSettingsResponse) {
