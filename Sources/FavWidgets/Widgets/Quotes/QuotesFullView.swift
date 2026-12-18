@@ -53,7 +53,9 @@ struct QuotesFullView: View {
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
 
-                if store.prefs.enabled { topics(theme: theme) }
+                // Always: what kinds there are is part of what the page is
+                // about, and no page is ever half empty (Wes, 2026-12-18)
+                topics(theme: theme)
 
                 if let error = store.loadError {
                     Text(error).font(.system(size: 13)).foregroundStyle(theme.danger)
@@ -200,7 +202,9 @@ struct QuotesFullView: View {
     private func topics(theme: WidgetTheme) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             WidgetUI.header("What kind", theme: theme)
-            Text("Pick as many as you like. Clearing them all means surprise me.")
+            Text(store.prefs.enabled
+                 ? "Pick as many as you like. Clearing them all means surprise me."
+                 : "Pick the kinds you'd like, then turn on Send me quotes above.")
                 .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
             ForEach(store.categories, id: \.id) { category in
                 let on = store.prefs.categories.contains(category.id)

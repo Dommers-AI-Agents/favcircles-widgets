@@ -59,7 +59,7 @@ final class QuotesStore: RemoteStore {
     private func loadPreviewIfNeeded(context: WidgetContext) async {
         guard today == nil, preview.isEmpty else { return }
         if let feed = try? await QuotesAPI.feed(context: context, start: nil) {
-            preview = Array(feed.quotes.prefix(3))
+            preview = Array(feed.quotes.prefix(5))
         }
     }
 
