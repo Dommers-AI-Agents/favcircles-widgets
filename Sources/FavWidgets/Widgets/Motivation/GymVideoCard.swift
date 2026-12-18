@@ -1,13 +1,13 @@
 import SwiftUI
-#if os(iOS)
-import WebKit
-#endif
 import FavWidgetsCore
 
 /// The "go to the gym" reminder on the Motivation widget's main screen
-/// (Wes, 2026-10-21): a tile that plays the video right here. The player's
-/// Share sends our own link (`/app/widget/motivation?video=gym`), which opens
-/// this player straight away (Wes, 2026-11-27).
+/// (Wes, 2026-10-21). TikTok's embedded player stopped playing inside other
+/// apps (it shows "Watch this video on TikTok", 2026-12-18), so the tile opens
+/// our own Coach Mane card instead, and its play button opens the video in
+/// the TikTok app (or tiktok.com without it). Share sends our own link
+/// (`/app/widget/motivation?video=gym`), which opens this card straight away
+/// (Wes, 2026-11-27).
 struct GymVideoCard: View {
     let context: WidgetContext
     let theme: WidgetTheme
@@ -60,22 +60,30 @@ struct GymVideoCard: View {
                                   imageJPEG: GymVideoShareCard.jpeg(accent: context.accent))])
     }
 
+    private func watchOnTikTok() {
+        guard let url = URL(string: MotivationShareText.gymVideoURL) else { return }
+        context.track("motivation_gym_video_opened_tiktok")
+        context.host.haptic(.light)
+        context.host.openURL(url)
+    }
+
     private var player: some View {
-        VStack(spacing: 12) {
-            #if os(iOS)
-            GymVideoWebView(url: URL(string: MotivationShareText.gymVideoPlayerURL))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            #endif
+        VStack(spacing: 14) {
+            Button { watchOnTikTok() } label: {
+                GymVideoPoster(accent: context.accent, subtitle: "Tap to watch on TikTok")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Watch Go to the gym on TikTok")
             HStack(spacing: 10) {
                 Button { share() } label: {
-                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(.bordered)
                 .tint(context.accent)
-                Button {
-                    if let url = URL(string: MotivationShareText.gymVideoURL) { context.host.openURL(url) }
-                } label: {
-                    Label("Open in TikTok", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity)
+                Button { watchOnTikTok() } label: {
+                    Label("Watch on TikTok", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(context.accent)
@@ -83,6 +91,37 @@ struct GymVideoCard: View {
         }
         .padding(16)
         .background(theme.background.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Coach Mane's poster for the gym video: a big play button and the caption,
+/// in the widget's colors. Ours, not a frame of the TikTok. The share card
+/// draws the same poster.
+private struct GymVideoPoster: View {
+    let accent: Color
+    var subtitle = "Coach Mane · FavCircles"
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.black, accent], startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle().fill(.white.opacity(0.18)).frame(width: 120, height: 120)
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 50, weight: .bold))
+                        .foregroundStyle(.white)
+                        .offset(x: 4)
+                }
+                Text("Go to the gym")
+                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .padding(32)
+        }
     }
 }
 
@@ -92,24 +131,7 @@ private struct GymVideoShareCard: View {
     let accent: Color
 
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle().fill(.white.opacity(0.18)).frame(width: 120, height: 120)
-                Image(systemName: "play.fill")
-                    .font(.system(size: 50, weight: .bold))
-                    .foregroundStyle(.white)
-                    .offset(x: 4)
-            }
-            Text("Go to the gym")
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-            Text("Coach Mane · FavCircles")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-        }
-        .padding(32)
-        .frame(width: 400, height: 400)
-        .background(LinearGradient(colors: [.black, accent], startPoint: .topLeading, endPoint: .bottomTrailing))
+        GymVideoPoster(accent: accent).frame(width: 400, height: 400)
     }
 
     @MainActor
@@ -123,21 +145,3 @@ private struct GymVideoShareCard: View {
         #endif
     }
 }
-
-#if os(iOS)
-private struct GymVideoWebView: UIViewRepresentable {
-    let url: URL?
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.isOpaque = false
-        view.backgroundColor = .clear
-        view.scrollView.isScrollEnabled = false
-        if let url { view.load(URLRequest(url: url)) }
-        return view
-    }
-    func updateUIView(_ view: WKWebView, context: Context) {}
-}
-#endif
