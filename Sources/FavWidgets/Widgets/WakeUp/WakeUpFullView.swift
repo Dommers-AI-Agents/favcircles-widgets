@@ -43,25 +43,17 @@ struct WakeUpFullView: View {
         }
         .sheet(item: $editingAlarm) { alarm in
             WakeAlarmEditSheet(context: context, alarm: alarm, stations: settings.model.stations,
-                               onSave: { save($0) }, onDelete: { delete(alarm) }, onAddStation: addStationAfterSheet)
+                               onSave: { save($0) }, onDelete: { delete(alarm) }, onSaveStation: { saveStation($0) })
         }
         .sheet(isPresented: $addingAlarm) {
             WakeAlarmEditSheet(context: context, alarm: nil, stations: settings.model.stations,
-                               onSave: { save($0) }, onDelete: nil, onAddStation: addStationAfterSheet)
+                               onSave: { save($0) }, onDelete: nil, onSaveStation: { saveStation($0) })
         }
         .sheet(item: $editingStation) { station in
             MusicStationEditSheet(context: context, station: station, onSave: { saveStation($0) }, onDelete: { deleteStation(station) })
         }
         .sheet(isPresented: $addingStation) {
             MusicStationEditSheet(context: context, station: nil, onSave: { saveStation($0) }, onDelete: nil)
-        }
-    }
-
-    /// From the alarm sheet: once it has closed, open the station sheet
-    private func addStationAfterSheet() {
-        Task { @MainActor in
-            await context.waitForPageToSettle()
-            addingStation = true
         }
     }
 
@@ -271,8 +263,15 @@ struct WakeAlarmEditSheet: View {
     let stations: [MusicStation]
     let onSave: (WakeAlarm) -> Void
     let onDelete: (() -> Void)?
-    let onAddStation: () -> Void
+    /// A station added from this sheet (saved to the widget right away)
+    let onSaveStation: (MusicStation) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// The stations to choose from, including any added from this sheet
+    @State private var stationList: [MusicStation]
+    /// Adding a link station on top of this sheet: Cancel comes back here
+    /// with the alarm as it was (Wes, 2026-12-18: Cancel "brought me all the
+    /// way back to the very start")
+    @State private var addingLink = false
     @State private var time: Date
     @State private var days: Set<Int>
     @State private var label: String
@@ -280,9 +279,10 @@ struct WakeAlarmEditSheet: View {
     @State private var snooze: Int
 
     init(context: WidgetContext, alarm: WakeAlarm?, stations: [MusicStation], onSave: @escaping (WakeAlarm) -> Void,
-         onDelete: (() -> Void)?, onAddStation: @escaping () -> Void) {
+         onDelete: (() -> Void)?, onSaveStation: @escaping (MusicStation) -> Void) {
         self.context = context; self.alarm = alarm; self.stations = stations
-        self.onSave = onSave; self.onDelete = onDelete; self.onAddStation = onAddStation
+        self.onSave = onSave; self.onDelete = onDelete; self.onSaveStation = onSaveStation
+        _stationList = State(initialValue: stations)
         let minutes = alarm?.minutes ?? 7 * 60
         _time = State(initialValue: context.calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date())
         _days = State(initialValue: Set(alarm?.days ?? []))
@@ -294,6 +294,28 @@ struct WakeAlarmEditSheet: View {
     var body: some View {
         let theme = context.theme
         WidgetSheet(title: alarm == nil ? "Add alarm" : "Edit alarm", theme: theme, confirm: ("Save", true, save)) {
+            alarmForm(theme: theme)
+        }
+        .sheet(isPresented: $addingLink) {
+            MusicStationEditSheet(context: context, station: nil, onSave: { added($0) }, onDelete: nil)
+        }
+    }
+
+    /// A station added from here: saved, listed, and chosen for this alarm
+    private func added(_ station: MusicStation) {
+        onSaveStation(station)
+        stationList.append(station)
+        stationId = station.id
+    }
+
+    private func addFromAppleMusic() async {
+        guard let choice = await context.host.pickAppleMusic() else { return }
+        added(MusicStation(name: choice.title, link: "", appleMusic: choice))
+        context.track("wakeup_apple_music_picked", ["source": choice.source.rawValue, "kind": choice.kind.rawValue, "from": "alarm"])
+    }
+
+    @ViewBuilder
+    private func alarmForm(theme: WidgetTheme) -> some View {
             Form {
                 Section {
                     DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
@@ -322,9 +344,16 @@ struct WakeAlarmEditSheet: View {
                 Section("Wake up to") {
                     Picker("Station", selection: $stationId) {
                         Text("No station").tag(String?.none)
-                        ForEach(stations) { Text($0.name).tag(String?.some($0.id)) }
+                        ForEach(stationList) { Text($0.name).tag(String?.some($0.id)) }
                     }
-                    Button("Add a station") { dismiss(); onAddStation() }
+                    if context.host.canPickAppleMusic {
+                        Button { Task { await addFromAppleMusic() } } label: {
+                            Label("From Apple Music", systemImage: "music.note")
+                        }
+                    }
+                    Button { addingLink = true } label: {
+                        Label(context.host.canPickAppleMusic ? "Add a Pandora or Spotify link" : "Add a station", systemImage: "plus.circle")
+                    }
                 }
                 Section {
                     TextField("Label (e.g. Gym)", text: $label)
@@ -340,7 +369,6 @@ struct WakeAlarmEditSheet: View {
                     }
                 }
             }
-        }
     }
 
     private func save() {
