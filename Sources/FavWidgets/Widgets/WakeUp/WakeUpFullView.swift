@@ -202,8 +202,15 @@ struct WakeUpFullView: View {
         let cal = context.calendar
         let now = Date()
         let at = cal.date(byAdding: .minute, value: cal.component(.second, from: now) < 40 ? 1 : 2, to: now) ?? now
-        let alarm = WakeAlarm(minutes: cal.component(.hour, from: at) * 60 + cal.component(.minute, from: at),
-                              label: "Test alarm", stationId: settings.model.stations.first?.id)
+        // The station the next real alarm plays (what they'd want to hear),
+        // else the one added last
+        let nextStation = AlarmClockPlan.next(settings.model.alarms.filter { $0.label != AlarmClockPlan.testLabel }, after: now, calendar: cal)?.alarm.stationId
+        let stationId = nextStation.flatMap { settings.model.station(id: $0)?.id } ?? settings.model.stations.last?.id
+        // One test alarm: a new try replaces the last (same id = same phone alarm)
+        let existing = settings.model.alarms.first { $0.label == AlarmClockPlan.testLabel }?.id
+        let alarm = WakeAlarm(id: existing ?? UUID().uuidString,
+                              minutes: cal.component(.hour, from: at) * 60 + cal.component(.minute, from: at),
+                              label: AlarmClockPlan.testLabel, stationId: stationId)
         save(alarm)
         context.track("wakeup_test_alarm")
     }

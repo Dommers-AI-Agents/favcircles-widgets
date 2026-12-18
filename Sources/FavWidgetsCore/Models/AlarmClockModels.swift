@@ -155,6 +155,10 @@ public enum MusicLink {
 /// Times, days and "rings in" words for alarms.
 public enum AlarmClockPlan {
     public static let defaultSnooze = 9
+    /// "Try it: ring in a minute" makes one alarm with this label; a new try
+    /// replaces it, and it removes itself once it has rung (Wes, 2026-12-18:
+    /// test alarms were piling up in the list)
+    public static let testLabel = "Test alarm"
     public static let snoozeChoices = [0, 5, 9, 10, 15, 20]
 
     /// When it next rings after `now`, or nil when switched off.
@@ -210,8 +214,9 @@ public enum AlarmClockPlan {
         return f.string(from: date)
     }
 
-    /// One-time alarms that have already rung: switch them off. Returns the
-    /// ids switched off (empty when nothing changed).
+    /// One-time alarms that have already rung: switch them off (a test
+    /// alarm goes away instead, as does an old switched-off one). Returns
+    /// the ids changed (empty when nothing changed).
     public static func expireRungOnce(_ settings: inout AlarmClockSettings, now: Date) -> [String] {
         var changed: [String] = []
         for i in settings.alarms.indices {
@@ -222,8 +227,14 @@ public enum AlarmClockPlan {
                 changed.append(a.id)
             }
         }
+        let tests = settings.alarms.filter { $0.label == testLabel && !$0.enabled }.map(\.id)
+        if !tests.isEmpty {
+            settings.alarms.removeAll { tests.contains($0.id) }
+            changed.append(contentsOf: tests.filter { !changed.contains($0) })
+        }
         return changed
     }
+
 
     /// What the phone sets: one entry per alarm that's on.
     public static func specs(_ settings: AlarmClockSettings) -> [WidgetAlarmSpec] {

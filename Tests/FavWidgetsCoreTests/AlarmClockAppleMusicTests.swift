@@ -34,3 +34,23 @@ struct AlarmClockAppleMusicTests {
         #expect(settings.stations.first?.service == .pandora)
     }
 }
+
+/// "Try it" alarms don't pile up (2026-12-18).
+struct AlarmClockTestAlarmTests {
+    @Test func aRungTestAlarmGoesAwayAndARealOneIsJustSwitchedOff() {
+        let past = Date(timeIntervalSince1970: 1_000)
+        let test = WakeAlarm(id: "t", minutes: 600, label: AlarmClockPlan.testLabel, enabled: true, onceAt: past)
+        let real = WakeAlarm(id: "r", minutes: 420, label: "Gym", enabled: true, onceAt: past)
+        var settings = AlarmClockSettings(alarms: [test, real])
+        let changed = AlarmClockPlan.expireRungOnce(&settings, now: Date(timeIntervalSince1970: 2_000))
+        #expect(Set(changed) == ["t", "r"])
+        #expect(settings.alarms.map(\.id) == ["r"])
+        #expect(settings.alarms.first?.enabled == false)
+    }
+
+    @Test func anOldSwitchedOffTestAlarmIsClearedToo() {
+        var settings = AlarmClockSettings(alarms: [WakeAlarm(id: "old", label: AlarmClockPlan.testLabel, enabled: false)])
+        #expect(AlarmClockPlan.expireRungOnce(&settings, now: Date()) == ["old"])
+        #expect(settings.alarms.isEmpty)
+    }
+}
