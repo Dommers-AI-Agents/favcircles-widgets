@@ -30,7 +30,7 @@ struct WakeUpFullView: View {
                 }
                 stationList
                 tryIt
-                Text("Alarms ring even on silent or in a Focus. Stop opens your station; Snooze rings again after the minutes you pick. Private to you.")
+                Text("Alarms ring even on silent or in a Focus. Stop plays your Apple Music or opens your station; Snooze rings again after the minutes you pick. Private to you.")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
             }
             .padding(16)
@@ -149,7 +149,9 @@ struct WakeUpFullView: View {
     private var stationList: some View {
         VStack(alignment: .leading, spacing: 8) {
             WidgetUI.header("Stations", theme: theme)
-            Text("In Pandora, Spotify or Apple Music, open a station or playlist, tap Share, then Copy Link, and add it here.")
+            Text(context.host.canPickAppleMusic
+                 ? "Pick from Apple Music (your own songs and playlists work without a subscription), or add a Pandora or Spotify link: open a station, tap Share, then Copy Link."
+                 : "In Pandora, Spotify or Apple Music, open a station or playlist, tap Share, then Copy Link, and add it here.")
                 .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
             ForEach(settings.model.stations) { station in
                 Button { editingStation = station } label: {
@@ -157,7 +159,7 @@ struct WakeUpFullView: View {
                         Image(systemName: station.service.symbolName).foregroundStyle(context.accent).frame(width: 24)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(station.name).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
-                            Text(station.service.name).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+                            Text(station.detail).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
@@ -166,8 +168,16 @@ struct WakeUpFullView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if context.host.canPickAppleMusic {
+                // Apple Music plays right from the alarm's Stop (Wes, 2026-12-18)
+                Button { Task { await addFromAppleMusic() } } label: {
+                    Label("From Apple Music", systemImage: "music.note").font(.system(size: 15, weight: .semibold)).foregroundStyle(context.accent)
+                }
+                .buttonStyle(.plain)
+            }
             Button { addingStation = true } label: {
-                Label("Add a station", systemImage: "plus.circle").font(.system(size: 15, weight: .semibold)).foregroundStyle(context.accent)
+                Label(context.host.canPickAppleMusic ? "Add a Pandora or Spotify link" : "Add a station", systemImage: "plus.circle")
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(context.accent)
             }
             .buttonStyle(.plain)
         }
@@ -221,6 +231,13 @@ struct WakeUpFullView: View {
     private func delete(_ alarm: WakeAlarm) {
         settings.update { $0.alarms.removeAll { $0.id == alarm.id } }
         Task { syncError = await WakeUpSync.sync(settings, context: context) }
+    }
+
+    /// The Apple Music picker; what they pick becomes a station named after it.
+    private func addFromAppleMusic() async {
+        guard let choice = await context.host.pickAppleMusic() else { return }
+        saveStation(MusicStation(name: choice.title, link: "", appleMusic: choice))
+        context.track("wakeup_apple_music_picked", ["source": choice.source.rawValue, "kind": choice.kind.rawValue])
     }
 
     private func saveStation(_ station: MusicStation) {
@@ -342,20 +359,46 @@ struct MusicStationEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var link: String
+    @State private var appleMusic: AppleMusicChoice?
 
     init(context: WidgetContext, station: MusicStation?, onSave: @escaping (MusicStation) -> Void, onDelete: (() -> Void)?) {
         self.context = context; self.station = station; self.onSave = onSave; self.onDelete = onDelete
         _name = State(initialValue: station?.name ?? "")
         _link = State(initialValue: station?.link ?? "")
+        _appleMusic = State(initialValue: station?.appleMusic)
     }
 
     private var url: URL? { MusicLink.url(from: link) }
-    private var canSave: Bool { url != nil && !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var canSave: Bool {
+        (appleMusic != nil || url != nil) && !name.trimmingCharacters(in: .whitespaces).isEmpty
+    }
 
     var body: some View {
         let theme = context.theme
         WidgetSheet(title: station == nil ? "Add station" : "Edit station", theme: theme, confirm: ("Save", canSave, save)) {
             Form {
+                if let appleMusic {
+                    // Picked from Apple Music: the alarm plays it in the Music app
+                    Section {
+                        TextField("Name", text: $name)
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(appleMusic.title)
+                                Text([appleMusic.subtitle, appleMusic.source == .library ? "Your music" : "Apple Music"]
+                                        .compactMap { $0 }.joined(separator: " · "))
+                                    .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+                            }
+                        } icon: { Image(systemName: "music.note") }
+                        Button("Choose something else") {
+                            Task {
+                                if let next = await context.host.pickAppleMusic() {
+                                    self.appleMusic = next
+                                    name = next.title
+                                }
+                            }
+                        }
+                    } footer: { Text("Stop plays this in the Music app.") }
+                } else {
                 Section {
                     TextField("Name (e.g. Morning Mix)", text: $name)
                     #if os(iOS)
@@ -381,6 +424,7 @@ struct MusicStationEditSheet: View {
                         Button("Try the link") { context.host.openURL(url) }
                     } footer: { Text("Check it opens the right station before you rely on it.") }
                 }
+                }
                 if let onDelete {
                     Section {
                         Button("Delete station", role: .destructive) { onDelete(); dismiss() }
@@ -393,7 +437,8 @@ struct MusicStationEditSheet: View {
     private func save() {
         var result = station ?? MusicStation(name: "", link: "")
         result.name = name.trimmingCharacters(in: .whitespaces)
-        result.link = url?.absoluteString ?? link
+        result.appleMusic = appleMusic
+        result.link = appleMusic == nil ? (url?.absoluteString ?? link) : ""
         onSave(result)
         dismiss()
     }

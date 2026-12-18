@@ -270,6 +270,14 @@ public protocol FavWidgetHost: AnyObject {
     /// (same id = same alarm) and cancels any it set before that's missing.
     func syncAlarms(_ alarms: [WidgetAlarmSpec]) async throws
 
+    // MARK: Apple Music (contract 0.77.0, Wake Up)
+
+    /// Whether this phone can pick Apple Music for an alarm.
+    var canPickAppleMusic: Bool { get }
+    /// Shows the Apple Music picker (their own music; Apple Music's catalog
+    /// too with a subscription). nil = cancelled or not allowed.
+    func pickAppleMusic() async -> AppleMusicChoice?
+
     // MARK: App-icon shortcuts (contract 0.66.0, store widgets)
 
     /// Whether this widget is in the app icon's press-and-hold menu.
@@ -300,11 +308,14 @@ public struct WidgetAlarmSpec: Equatable, Sendable {
     public var stationName: String?
     public var stationURL: URL?
     public var snoozeMinutes: Int
+    /// Stop plays this in the Music app instead of opening a link
+    public var appleMusic: AppleMusicChoice?
 
     public init(id: String, hour: Int, minute: Int, weekdays: [Int], title: String,
-                stationName: String?, stationURL: URL?, snoozeMinutes: Int) {
+                stationName: String?, stationURL: URL?, snoozeMinutes: Int, appleMusic: AppleMusicChoice? = nil) {
         self.id = id; self.hour = hour; self.minute = minute; self.weekdays = weekdays; self.title = title
         self.stationName = stationName; self.stationURL = stationURL; self.snoozeMinutes = snoozeMinutes
+        self.appleMusic = appleMusic
     }
 }
 
@@ -338,6 +349,8 @@ public extension FavWidgetHost {
     func alarmPermission() async -> WidgetAlarmPermission { .unavailable }
     func requestAlarmPermission() async -> Bool { false }
     func syncAlarms(_ alarms: [WidgetAlarmSpec]) async throws {}
+    var canPickAppleMusic: Bool { false }
+    func pickAppleMusic() async -> AppleMusicChoice? { nil }
 }
 
 /// What an event's lock-screen display starts with (the server updates it).

@@ -2,7 +2,7 @@ import Foundation
 
 /// Wake Up (Wes, 2026-11-05): real alarms that ring like the Clock app's,
 /// each with a station from Pandora, Spotify, Apple Music or any music app.
-/// Stop wakes you and opens that station; Snooze rings again in a few
+/// Stop wakes you and opens that station (or plays the Apple Music picked); Snooze rings again in a few
 /// minutes. Settings are one small document, so alarms come back after a
 /// reinstall (the phone re-sets them when the widget opens).
 public struct AlarmClockSettings: WidgetModel {
@@ -45,18 +45,48 @@ public struct WakeAlarm: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var repeats: Bool { !days.isEmpty }
 }
 
-/// A station the person pasted from their music app's Share button.
+/// A station the person pasted from their music app's Share button, or
+/// something they picked from Apple Music (`appleMusic`, Wes 2026-12-18),
+/// which the alarm's Stop plays in the Music app itself.
 public struct MusicStation: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var id: String
     public var name: String
     public var link: String
+    /// Picked from Apple Music (their own music, or the catalog with a
+    /// subscription); `link` is empty then
+    public var appleMusic: AppleMusicChoice?
 
-    public init(id: String = UUID().uuidString, name: String, link: String) {
-        self.id = id; self.name = name; self.link = link
+    public init(id: String = UUID().uuidString, name: String, link: String, appleMusic: AppleMusicChoice? = nil) {
+        self.id = id; self.name = name; self.link = link; self.appleMusic = appleMusic
     }
 
-    public var url: URL? { MusicLink.url(from: link) }
-    public var service: MusicService { MusicLink.service(of: link) }
+    public var url: URL? { appleMusic == nil ? MusicLink.url(from: link) : nil }
+    public var service: MusicService { appleMusic == nil ? MusicLink.service(of: link) : .appleMusic }
+
+    /// "Apple Music · Your music", "Apple Music", "Pandora"
+    public var detail: String {
+        guard let appleMusic else { return service.name }
+        return appleMusic.source == .library ? "Apple Music · Your music" : "Apple Music"
+    }
+}
+
+/// Something picked from Apple Music for an alarm. `library` = music the
+/// person owns or added (plays without a subscription); `catalog` = Apple
+/// Music's own (needs one). `id` is the library's persistent id or the
+/// catalog id.
+public struct AppleMusicChoice: Codable, Equatable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case song, album, playlist, station }
+    public enum Source: String, Codable, Sendable { case library, catalog }
+
+    public var kind: Kind
+    public var source: Source
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+
+    public init(kind: Kind, source: Source, id: String, title: String, subtitle: String? = nil) {
+        self.kind = kind; self.source = source; self.id = id; self.title = title; self.subtitle = subtitle
+    }
 }
 
 public enum MusicService: String, Codable, Sendable {
@@ -201,7 +231,8 @@ public enum AlarmClockPlan {
             let station = settings.station(id: a.stationId)
             return WidgetAlarmSpec(id: a.id, hour: a.minutes / 60, minute: a.minutes % 60, weekdays: a.days,
                                    title: title(a, station: station), stationName: station?.name,
-                                   stationURL: station?.url, snoozeMinutes: a.snoozeMinutes)
+                                   stationURL: station?.url, snoozeMinutes: a.snoozeMinutes,
+                                   appleMusic: station?.appleMusic)
         }
     }
 
