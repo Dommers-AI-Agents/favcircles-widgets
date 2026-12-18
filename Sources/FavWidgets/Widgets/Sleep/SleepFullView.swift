@@ -24,6 +24,9 @@ struct SleepFullView: View {
                 goalRow
                 Text("Read from Apple Health on this phone; nothing is written to Health. Your nights are private to you.")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+                // No nights yet: what it does and what a night looks like
+                // (Wes, 2026-12-18: "No page should ever be empty")
+                if nights.isEmpty && month.hasLoaded && previous.hasLoaded { emptyExample }
             }
             .padding(16)
         }
@@ -50,6 +53,23 @@ struct SleepFullView: View {
                 .font(.system(size: 14)).foregroundStyle(theme.secondaryLabel).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 20)
+    }
+
+    private var emptyExample: some View {
+        let sample = SleepExamples.nights(calendar: context.calendar)
+        return VStack(alignment: .leading, spacing: 18) {
+            WidgetHowItWorks([
+                .init("heart.text.square.fill", "Connect Apple Health, or log last night yourself in a few taps."),
+                .init("moon.stars.fill", "Each morning, see a score for how long and how well you slept."),
+                .init("chart.bar.fill", "Watch two weeks of nights and spot what helps you sleep better.")
+            ], accent: context.accent, theme: theme)
+            WidgetExampleSection(note: "Your own nights show up here once you connect Health or log one.", theme: theme) {
+                VStack(spacing: 16) {
+                    if let last = sample.last { lastNight(last, nights: sample) }
+                    chart(Array(sample.suffix(14)))
+                }
+            }
+        }
     }
 
     private func lastNight(_ night: SleepNight, nights: [SleepNight]) -> some View {
@@ -236,5 +256,23 @@ struct SleepLogSheet: View {
         onSave(SleepNight(day: DayKey(wake, calendar: context.calendar), bedtime: bedtime, wakeTime: wake,
                           asleepMinutes: asleep, awakeMinutes: max(0, minutes - asleep), source: .manual, feeling: feeling))
         dismiss()
+    }
+}
+
+/// Two weeks of made-up nights for the empty page's example: view-only,
+/// never saved (Wes, 2026-12-18).
+private enum SleepExamples {
+    static func nights(calendar: Calendar) -> [SleepNight] {
+        let today = DayKey(Date(), calendar: calendar)
+        let asleep = [412, 445, 398, 470, 431, 455, 389, 462, 440, 418, 476, 433, 451, 452]
+        return asleep.enumerated().map { index, minutes in
+            let day = today.adding(days: index - (asleep.count - 1), calendar: calendar)
+            let morning = day.date(calendar: calendar)
+            let wake = calendar.date(bySettingHour: 6, minute: 40 + (index % 3) * 5, second: 0, of: morning) ?? morning
+            let bed = wake.addingTimeInterval(-Double(minutes + 22) * 60)
+            return SleepNight(day: day, bedtime: bed, wakeTime: wake, asleepMinutes: minutes, awakeMinutes: 22,
+                              deepMinutes: minutes / 6, remMinutes: minutes / 4, coreMinutes: minutes - minutes / 6 - minutes / 4,
+                              source: .health)
+        }
     }
 }
