@@ -35,7 +35,8 @@ struct CareCheckinFullView: View {
                     }
                     // Then the page explains itself, set up or not
                     // (a screenshot of it should tell a stranger what it is)
-                    explainer
+                    // On an empty page the steps below the button explain it instead
+                    if !isEmptyPage { explainer }
                     ForEach(plans.invitations) { invitation(plan: $0) }
                     // "Wes invited you to take part in checking on Mom" — mine to answer.
                     ForEach(plans.familyInvitations(for: me)) { familyInvitation(plan: $0) }
@@ -420,32 +421,12 @@ struct CareCheckinFullView: View {
             WidgetUI.header(plans.isEmpty ? "Check on someone" : "People I check on", theme: theme)
             ForEach(plans) { plan in
                 Button { detailPlan = plan } label: {
-                    HStack(spacing: 12) {
-                        ZStack {
-                            Circle().fill(context.accent.opacity(0.15))
-                            Text(String(plan.parentName.prefix(1)).uppercased())
-                                .font(.system(size: 16, weight: .bold)).foregroundStyle(context.accent)
-                        }
-                        .frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(plan.parentName).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.label).lineLimit(1)
-                                Text(CareCopy.statusChip(plan)).font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(plan.isActive ? .white : theme.secondaryLabel)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(plan.isActive ? context.accent : theme.tertiaryBackground))
-                            }
-                            familyRow(plan: plan)
-                            Text(CareCopy.ownerLine(plan, calendar: context.calendar))
-                                .font(.system(size: 12))
-                                .foregroundStyle(plan.openAsk.flatMap(\.dueBy).map { $0 <= Date() } == true ? theme.warning : theme.secondaryLabel)
-                                .lineLimit(2)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
+                    CarePersonRow(name: plan.parentName, chip: CareCopy.statusChip(plan), active: plan.isActive,
+                                  line: CareCopy.ownerLine(plan, calendar: context.calendar),
+                                  lineIsWarning: plan.openAsk.flatMap(\.dueBy).map { $0 <= Date() } == true,
+                                  accent: context.accent, theme: theme) {
+                        familyRow(plan: plan)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(theme.secondaryBackground))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -460,7 +441,19 @@ struct CareCheckinFullView: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(context.accent.opacity(0.12)))
             }
             .buttonStyle(.plain)
+            // Never a bare page (Wes, 2026-12-18): steps and an example until
+            // there's someone on this page
+            if isEmptyPage {
+                CareEmptyExample(accent: context.accent, theme: theme, calendar: context.calendar)
+                    .padding(.top, 12)
+            }
         }
+    }
+
+    /// Nobody to check on, nobody checking on this person, nothing waiting.
+    private var isEmptyPage: Bool {
+        guard let plans = store.plans else { return false }
+        return plans.isEmpty
     }
 
     // MARK: - Actions
@@ -498,3 +491,44 @@ struct CareCheckinFullView: View {
 
 
 struct CareAnswerRef: Identifiable, Hashable { let id: String }
+
+/// One person on "People I check on" (also drawn by the empty page's example).
+struct CarePersonRow<Family: View>: View {
+    let name: String
+    let chip: String
+    let active: Bool
+    let line: String
+    let lineIsWarning: Bool
+    let accent: Color
+    let theme: WidgetTheme
+    @ViewBuilder let family: () -> Family
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(accent.opacity(0.15))
+                Text(String(name.prefix(1)).uppercased())
+                    .font(.system(size: 16, weight: .bold)).foregroundStyle(accent)
+            }
+            .frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.label).lineLimit(1)
+                    Text(chip).font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(active ? .white : theme.secondaryLabel)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(active ? accent : theme.tertiaryBackground))
+                }
+                family()
+                Text(line)
+                    .font(.system(size: 12))
+                    .foregroundStyle(lineIsWarning ? theme.warning : theme.secondaryLabel)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(theme.secondaryBackground))
+    }
+}

@@ -159,6 +159,26 @@ struct ReturnWindowFullView: View {
                     }
                 }
             }
+            if state.hasLoaded && state.model.receipts.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 16) {
+                        WidgetHowItWorks(ReturnWindowExamples.steps, accent: context.accent, theme: theme)
+                        WidgetExampleSection(note: "Your own receipts show here once you snap one.", theme: theme) {
+                            let samples = ReturnWindowExamples.receipts(today: today, calendar: context.calendar)
+                            VStack(spacing: 0) {
+                                ForEach(samples) { r in
+                                    rowLabel(r, today: today).padding(.horizontal, 12).padding(.vertical, 10)
+                                    if r.id != samples.last?.id { Divider().padding(.leading, 68) }
+                                }
+                            }
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground))
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
             Section {
                 Text("Saved on your account; receipt photos stay on this phone.").font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
             }
@@ -175,24 +195,31 @@ struct ReturnWindowFullView: View {
     }
 
     private func row(_ r: Receipt, today: DayKey) -> some View {
-        let soon = r.isOpen && ReturnWindowPlan.isClosingSoon(r, today: today, calendar: context.calendar)
-        let closed = r.isOpen && ReturnWindowPlan.daysLeft(r, today: today, calendar: context.calendar) < 0
-        return Button { viewing = r } label: {
-            HStack(spacing: 12) {
-                ReceiptThumb(id: r.id, hasPhoto: r.hasPhoto, accent: context.accent, theme: theme)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label).lineLimit(1)
-                    Text(r.isOpen
-                         ? "\(ReturnWindowPlan.statusText(r, today: today, calendar: context.calendar)) · \(ReturnWindowPlan.closesText(r, calendar: context.calendar))"
-                         : (r.resolution == .returned ? "Returned" : "Kept") + " · bought \(r.purchasedOn.date(calendar: context.calendar).formatted(.dateTime.month(.abbreviated).day()))")
-                        .font(.system(size: 13, weight: soon ? .semibold : .regular))
-                        .foregroundStyle(closed ? theme.danger : (soon ? theme.warning : theme.secondaryLabel)).lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
+        Button { viewing = r } label: { rowLabel(r, today: today) }
+            .buttonStyle(.plain)
+    }
+
+    /// The row's look, without the tap (the example draws this too).
+    private func rowLabel(_ r: Receipt, today: DayKey) -> some View {
+        rowLabel(r, today: today,
+                 soon: r.isOpen && ReturnWindowPlan.isClosingSoon(r, today: today, calendar: context.calendar),
+                 closed: r.isOpen && ReturnWindowPlan.daysLeft(r, today: today, calendar: context.calendar) < 0)
+    }
+
+    private func rowLabel(_ r: Receipt, today: DayKey, soon: Bool, closed: Bool) -> some View {
+        HStack(spacing: 12) {
+            ReceiptThumb(id: r.id, hasPhoto: r.hasPhoto, accent: context.accent, theme: theme)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label).lineLimit(1)
+                Text(r.isOpen
+                     ? "\(ReturnWindowPlan.statusText(r, today: today, calendar: context.calendar)) · \(ReturnWindowPlan.closesText(r, calendar: context.calendar))"
+                     : (r.resolution == .returned ? "Returned" : "Kept") + " · bought \(r.purchasedOn.date(calendar: context.calendar).formatted(.dateTime.month(.abbreviated).day()))")
+                    .font(.system(size: 13, weight: soon ? .semibold : .regular))
+                    .foregroundStyle(closed ? theme.danger : (soon ? theme.warning : theme.secondaryLabel)).lineLimit(1)
             }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.secondaryLabel)
         }
-        .buttonStyle(.plain)
     }
 }
 

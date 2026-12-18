@@ -26,6 +26,11 @@ struct MedsFullView: View {
                 today(meds, now: now)
                 adherence(meds, now: now)
                 medList
+                // Never a bare page (Wes, 2026-12-18): steps and an example
+                // until the first medication is added
+                if settings.model.meds.isEmpty {
+                    MedsEmptyExample(accent: context.accent, theme: theme, calendar: context.calendar)
+                }
                 let dropped = MedPlan.reminders(settings.model.meds).dropped
                 if dropped > 0 {
                     Text("iPhone allows a limited number of reminders; \(dropped) won't ring. Fewer times or days will fix it.")
@@ -67,14 +72,8 @@ struct MedsFullView: View {
             }
             ForEach(slots) { slot in
                 let state = MedPlan.state(slot, doses: doses, now: now)
-                HStack(spacing: 10) {
-                    Circle().fill(MedColors.color(state, theme: theme, accent: context.accent)).frame(width: 10, height: 10)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(slot.med.label).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
-                        Text("\(MedPlan.timeText(slot.minutes, calendar: context.calendar)) · \(stateText(state))")
-                            .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
-                    }
-                    Spacer()
+                MedSlotRow(label: slot.med.label, minutes: slot.minutes, state: state,
+                           accent: context.accent, theme: theme, calendar: context.calendar) {
                     if state == .taken || state == .skipped {
                         Button("Undo") { MedLogging.mark(slot, nil, context: context) }
                             .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
@@ -82,15 +81,10 @@ struct MedsFullView: View {
                         Button("Skip") { MedLogging.mark(slot, .skipped, context: context) }
                             .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
                         Button { MedLogging.mark(slot, .taken, context: context) } label: {
-                            Text("Took it").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Capsule().fill(context.accent))
+                            MedSlotRow<EmptyView>.tookItLabel(accent: context.accent)
                         }
                     }
                 }
-                .buttonStyle(.plain)
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
             }
             ForEach(extras) { dose in extraRow(dose, meds: meds) }
             if !meds.isEmpty { tookItNow(meds) }
@@ -134,16 +128,6 @@ struct MedsFullView: View {
                     Button(med.label) { MedLogging.takenNow(med, doses: doses, context: context) }
                 }
             } label: { label }
-        }
-    }
-
-    private func stateText(_ s: MedPlan.State) -> String {
-        switch s {
-        case .taken: return "Taken"
-        case .skipped: return "Skipped"
-        case .missed: return "Missed"
-        case .due: return "Due now"
-        case .upcoming: return "Later"
         }
     }
 
@@ -256,6 +240,50 @@ struct MedsFullView: View {
     private func delete(_ med: Med) {
         settings.update { $0.meds.removeAll { $0.id == med.id } }
         Task { await MedReminderScheduler.sync(settings.model) }
+    }
+}
+
+/// One dose on Today (also drawn by the empty page's example).
+struct MedSlotRow<Trailing: View>: View {
+    let label: String
+    let minutes: Int
+    let state: MedPlan.State
+    let accent: Color
+    let theme: WidgetTheme
+    let calendar: Calendar
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle().fill(MedColors.color(state, theme: theme, accent: accent)).frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
+                Text("\(MedPlan.timeText(minutes, calendar: calendar)) · \(Self.stateText(state))")
+                    .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+            }
+            Spacer()
+            trailing()
+        }
+        .buttonStyle(.plain)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
+    }
+
+    /// The filled "Took it" pill.
+    static func tookItLabel(accent: Color) -> some View {
+        Text("Took it").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Capsule().fill(accent))
+    }
+
+    static func stateText(_ s: MedPlan.State) -> String {
+        switch s {
+        case .taken: return "Taken"
+        case .skipped: return "Skipped"
+        case .missed: return "Missed"
+        case .due: return "Due now"
+        case .upcoming: return "Later"
+        }
     }
 }
 

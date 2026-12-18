@@ -427,6 +427,22 @@ struct RunHomeView: View {
                 WidgetUI.header("History", theme: theme)
                 if runs.isEmpty {
                     Text("Your runs show up here.").font(.system(size: 14)).foregroundStyle(theme.secondaryLabel)
+                    // No runs yet (both months looked at): how it works + an example
+                    if loadedMonths.count >= 2 {
+                        WidgetHowItWorks([
+                            .init("figure.run", "Tap Start run and go. Your route draws on the map as you move."),
+                            .init("lock.iphone", "See distance, time and pace on your lock screen, mile by mile."),
+                            .init("person.2.fill", "Let friends follow along and cheer, then share your run when you're done.")
+                        ], accent: context.accent, theme: theme)
+                        WidgetExampleSection(note: "Your runs show up here once you finish one.", theme: theme) {
+                            VStack(spacing: 10) {
+                                ForEach(RunExamples.runs) { run in
+                                    row(run, unit: unit)
+                                    Divider().overlay(theme.separator)
+                                }
+                            }
+                        }
+                    }
                 }
                 ForEach(runs) { run in
                     Button { opened = run } label: { row(run, unit: unit) }.buttonStyle(.plain)

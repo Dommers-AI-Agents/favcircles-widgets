@@ -24,6 +24,8 @@ struct EventsFullView: View {
                 if store.events.isEmpty && store.hasLoaded {
                     Text("No events yet. Start one, send the link to your group chat, and everyone who joins sees the same photos.")
                         .font(.system(size: 14)).foregroundStyle(theme.secondaryLabel)
+                    // Never a bare page (Wes, 2026-12-18): what it's for, and what it looks like
+                    EventsEmptyExample(accent: context.accent, theme: theme)
                 }
                 ForEach(store.events.filter { !$0.isArchived }) { event in
                     Button { openEvent = EventRef(id: event.id) } label: { row(event, theme: theme) }
@@ -103,23 +105,9 @@ struct EventsFullView: View {
     }
 
     private func row(_ event: EventSummary, theme: WidgetTheme) -> some View {
-        HStack(spacing: 12) {
-            Text(event.emoji).font(.system(size: 30))
-                .frame(width: 52, height: 52)
-                .background(Circle().fill(context.accent.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(event.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label)
-                Text("\(event.hasEnded ? "Ended · " : "")\(EventCopy.memberCount(event.members.count)) · \(event.photoCount) photos · \(event.placeCount) places")
-                    .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
-                if event.isHost {
-                    Text("You're the coordinator").font(.system(size: 12, weight: .medium)).foregroundStyle(context.accent)
-                }
-            }
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous).fill(theme.secondaryBackground))
+        EventRowView(emoji: event.emoji, name: event.name,
+                     subtitle: "\(event.hasEnded ? "Ended · " : "")\(EventCopy.memberCount(event.members.count)) · \(event.photoCount) photos · \(event.placeCount) places",
+                     isHost: event.isHost, accent: context.accent, theme: theme)
     }
 
     /// Presenting the event while the sheet is still animating away made it
@@ -140,6 +128,36 @@ struct EventsFullView: View {
             banner = nil
             await context.presentLaunched { openEvent = EventRef(id: id) }
         }
+    }
+}
+
+/// One event in the list (also drawn by the empty page's example).
+struct EventRowView: View {
+    let emoji: String
+    let name: String
+    let subtitle: String
+    let isHost: Bool
+    let accent: Color
+    let theme: WidgetTheme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(emoji).font(.system(size: 30))
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(accent.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label)
+                Text(subtitle)
+                    .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
+                if isHost {
+                    Text("You're the coordinator").font(.system(size: 12, weight: .medium)).foregroundStyle(accent)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous).fill(theme.secondaryBackground))
     }
 }
 

@@ -17,6 +17,10 @@ struct WaterFullView: View {
             VStack(alignment: .leading, spacing: 24) {
                 WidgetSyncBadge(state: state.syncState, theme: theme)
                 todaySection(theme: theme)
+                // Never logged a cup: how it works + an example
+                if state.hasLoaded && !state.model.months.values.contains(where: { $0.contains { $0 > 0 } }) {
+                    WaterExamples(context: context)
+                }
                 weekSection(theme: theme)
                 monthSection(theme: theme)
                 settingsSection(theme: theme)

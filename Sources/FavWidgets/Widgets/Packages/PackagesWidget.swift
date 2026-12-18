@@ -144,6 +144,26 @@ struct PackagesFullView: View {
                     }
                 }
             }
+            if state.hasLoaded && state.model.packages.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 16) {
+                        WidgetHowItWorks(PackagesExamples.steps, accent: context.accent, theme: theme)
+                        WidgetExampleSection(note: "Your own packages show here once you add a tracking number.", theme: theme) {
+                            VStack(spacing: 0) {
+                                let samples = PackagesExamples.packages(today: today, now: Date(), calendar: context.calendar)
+                                ForEach(samples) { p in
+                                    rowLabel(p, today: today).padding(.horizontal, 12).padding(.vertical, 10)
+                                    if p.id != samples.last?.id { Divider().padding(.leading, 82) }
+                                }
+                            }
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground))
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
             Section {
                 Text("Tap a package to open the carrier's tracking page. Swipe for Delivered or Edit. Nothing is looked up for you, so your numbers stay private.")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
@@ -161,22 +181,25 @@ struct PackagesFullView: View {
     }
 
     private func row(_ p: TrackedPackage, today: DayKey) -> some View {
-        Button { PackageActions.open(p, context: context) } label: {
-            HStack(spacing: 12) {
-                Text(p.carrier.name).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 58, height: 26)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Color(hex: p.carrier.colorHex)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p.title).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
-                    Text([p.shortNumber, p.deliveredAt == nil ? p.expectedText(today: today, calendar: context.calendar) : "Delivered"]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.right.square").foregroundStyle(theme.secondaryLabel)
+        Button { PackageActions.open(p, context: context) } label: { rowLabel(p, today: today) }
+            .buttonStyle(.plain)
+    }
+
+    /// The row's look, without the tap (the example draws this too).
+    private func rowLabel(_ p: TrackedPackage, today: DayKey) -> some View {
+        HStack(spacing: 12) {
+            Text(p.carrier.name).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 58, height: 26)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color(hex: p.carrier.colorHex)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.title).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.label)
+                Text([p.shortNumber, p.deliveredAt == nil ? p.expectedText(today: today, calendar: context.calendar) : "Delivered"]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
             }
+            Spacer()
+            Image(systemName: "arrow.up.right.square").foregroundStyle(theme.secondaryLabel)
         }
-        .buttonStyle(.plain)
     }
 
     private func setDelivered(_ p: TrackedPackage, _ delivered: Bool) {

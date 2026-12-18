@@ -149,6 +149,27 @@ struct WiFiFullView: View {
                 }
                 ForEach(ordered.filter { $0.id != here?.id }) { spot in row(spot, isHere: false) }
             }
+            if state.hasLoaded && state.model.spots.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 16) {
+                        WidgetHowItWorks(WiFiHereExamples.steps, accent: context.accent, theme: theme)
+                        WidgetExampleSection(note: "Your own places show here once you save one.", theme: theme) {
+                            VStack(spacing: 0) {
+                                ForEach(WiFiHereExamples.spots) { spot in
+                                    rowLabel(spot, isHere: spot.id == WiFiHereExamples.spots.first?.id)
+                                        .padding(.horizontal, 12).padding(.vertical, 10)
+                                    if spot.id != WiFiHereExamples.spots.last?.id { Divider().padding(.leading, 64) }
+                                }
+                            }
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground))
+                            WiFiExampleQR(spot: WiFiHereExamples.spots[0], accent: context.accent, theme: theme)
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
             Section {
                 Text("Saved on your account, so a new phone has them too. Only you see them.")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
@@ -167,23 +188,66 @@ struct WiFiFullView: View {
     }
 
     private func row(_ spot: WiFiSpot, isHere: Bool) -> some View {
-        Button { showing = spot; WiFiActions.markUsed(spot, state: state) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isHere ? "wifi" : "wifi")
-                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(isHere ? .white : context.accent)
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isHere ? context.accent : context.accent.opacity(0.15)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(spot.placeName).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label).lineLimit(1)
-                    Text("\(spot.network) · \(WiFiPlan.masked(spot.password))").font(.system(size: 13)).foregroundStyle(theme.secondaryLabel).lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "qrcode").foregroundStyle(theme.secondaryLabel)
-            }
-        }
+        Button { showing = spot; WiFiActions.markUsed(spot, state: state) } label: { rowLabel(spot, isHere: isHere) }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing) {
             Button("Edit") { editing = spot }.tint(.gray)
+        }
+    }
+}
+
+extension WiFiFullView {
+    /// The row's look, without the tap (the example draws this too).
+    func rowLabel(_ spot: WiFiSpot, isHere: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "wifi")
+                .font(.system(size: 18, weight: .semibold)).foregroundStyle(isHere ? .white : context.accent)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isHere ? context.accent : context.accent.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(spot.placeName).font(.system(size: 16, weight: .semibold)).foregroundStyle(context.theme.label).lineLimit(1)
+                Text("\(spot.network) · \(WiFiPlan.masked(spot.password))").font(.system(size: 13)).foregroundStyle(context.theme.secondaryLabel).lineLimit(1)
+            }
+            Spacer()
+            Image(systemName: "qrcode").foregroundStyle(context.theme.secondaryLabel)
+        }
+    }
+}
+
+/// The example's guest QR (drawn once, view-only).
+struct WiFiExampleQR: View {
+    let spot: WiFiSpot
+    let accent: Color
+    let theme: WidgetTheme
+    @State private var qr: PostcardPlatformImage?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Group {
+                #if os(iOS)
+                if let qr {
+                    Image(uiImage: qr).interpolation(.none).resizable()
+                } else {
+                    Image(systemName: "qrcode").resizable().foregroundStyle(.black)
+                }
+                #else
+                Image(systemName: "qrcode").resizable().foregroundStyle(.black)
+                #endif
+            }
+            .frame(width: 96, height: 96)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(spot.network).font(.system(size: 17, weight: .bold)).foregroundStyle(theme.label)
+                Text(spot.password).font(.system(size: 16, weight: .semibold, design: .monospaced)).foregroundStyle(accent)
+                Text("A guest points their camera here to join").font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground))
+        .task {
+            if qr == nil { qr = WiFiActions.qrImage(network: spot.network, password: spot.password, side: 96) }
         }
     }
 }

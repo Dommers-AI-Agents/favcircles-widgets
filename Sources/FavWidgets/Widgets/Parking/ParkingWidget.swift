@@ -211,8 +211,39 @@ struct ParkingFullView: View {
                 Text("Couldn't get your location. Turn on Location for FavCircles in Settings.")
                     .font(.system(size: 13)).foregroundStyle(theme.danger)
             }
+            if state.hasLoaded {
+                WidgetHowItWorks(ParkingExamples.steps, accent: context.accent, theme: theme)
+                    .padding(.top, 10)
+                WidgetExampleSection(note: "Your own spot shows here once you tap \u{201C}I parked here.\u{201D}", theme: theme) {
+                    exampleSpot(ParkingExamples.spot(now: Date()))
+                }
+            }
         }
         .frame(maxWidth: .infinity).padding(.top, 30)
+    }
+
+    /// A saved spot as the page shows it, without the map, buttons or fields.
+    private func exampleSpot(_ spot: ParkingSpot) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "car.circle.fill").font(.system(size: 34)).foregroundStyle(.white, context.accent)
+            spotLines(spot, now: Date(), distance: "0.2 mi away")
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground))
+    }
+
+    /// How long ago, the note and address, how far, and the meter.
+    private func spotLines(_ spot: ParkingSpot, now: Date, distance: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(ParkingPlan.parkedText(spot.savedAt, now: now)).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.label)
+            Text([spot.note.isEmpty ? nil : spot.note, spot.address, distance].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 14)).foregroundStyle(theme.secondaryLabel)
+            if let meter = ParkingPlan.meterText(spot.meterEndsAt, now: now) {
+                Label(meter, systemImage: "timer").font(.system(size: 16, weight: .semibold)).foregroundStyle(context.accent)
+            }
+        }
     }
 
     private func saved(_ spot: ParkingSpot) -> some View {

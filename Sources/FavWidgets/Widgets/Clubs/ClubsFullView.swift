@@ -36,6 +36,10 @@ struct ClubsFullView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 4)
+                // Never a bare page (Wes, 2026-12-18): what it's for, and what it looks like
+                if store.clubs.isEmpty && store.hasLoaded {
+                    ClubsEmptyExample(accent: context.accent, theme: theme)
+                }
                 if let error = store.loadError, store.clubs.isEmpty {
                     Text(error).font(.system(size: 13)).foregroundStyle(theme.warning)
                 }
@@ -97,30 +101,7 @@ struct ClubsFullView: View {
     }
 
     private func row(_ club: ClubSummary, theme: WidgetTheme) -> some View {
-        HStack(spacing: 12) {
-            Text(club.emoji).font(.system(size: 30))
-                .frame(width: 52, height: 52)
-                .background(Circle().fill(context.accent.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(club.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label)
-                if let next = club.next {
-                    Text("Next: \(ClubCopy.relative(next.startsAt))\(next.going.isEmpty ? "" : " · \(ClubCopy.goingCount(next.going.count))")")
-                        .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
-                } else {
-                    Text("\(ClubCopy.memberCount(club.memberCount)) · nothing scheduled")
-                        .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
-                }
-                if club.myRole.canOrganize {
-                    Text(club.myRole == .owner ? "You run this club" : "You're an organizer")
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(context.accent)
-                }
-            }
-            Spacer()
-            if club.muted { Image(systemName: "bell.slash").foregroundStyle(theme.secondaryLabel) }
-            Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous).fill(theme.secondaryBackground))
+        ClubRowView(club: club, accent: context.accent, theme: theme)
     }
 
     private func usePasted() {
@@ -153,6 +134,40 @@ struct ClubsFullView: View {
             context.launchClubPostId = nil
             await context.presentLaunched { openClub = ClubRef(id: id, postId: postId) }
         }
+    }
+}
+
+/// One club in the list (also drawn by the empty page's example).
+struct ClubRowView: View {
+    let club: ClubSummary
+    let accent: Color
+    let theme: WidgetTheme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(club.emoji).font(.system(size: 30))
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(accent.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(club.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.label)
+                if let next = club.next {
+                    Text("Next: \(ClubCopy.relative(next.startsAt))\(next.going.isEmpty ? "" : " · \(ClubCopy.goingCount(next.going.count))")")
+                        .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
+                } else {
+                    Text("\(ClubCopy.memberCount(club.memberCount)) · nothing scheduled")
+                        .font(.system(size: 13)).foregroundStyle(theme.secondaryLabel)
+                }
+                if club.myRole.canOrganize {
+                    Text(club.myRole == .owner ? "You run this club" : "You're an organizer")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(accent)
+                }
+            }
+            Spacer()
+            if club.muted { Image(systemName: "bell.slash").foregroundStyle(theme.secondaryLabel) }
+            Image(systemName: "chevron.right").foregroundStyle(theme.secondaryLabel)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous).fill(theme.secondaryBackground))
     }
 }
 

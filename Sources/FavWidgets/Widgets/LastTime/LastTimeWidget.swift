@@ -130,6 +130,16 @@ struct LastTimeFullView: View {
                         }
                     }
                     WidgetUI.primaryButton("Add something to track", color: context.accent) { adding = true }
+                    if items.isEmpty && state.hasLoaded {
+                        WidgetHowItWorks(LastTimeExamples.steps, accent: context.accent, theme: theme)
+                        WidgetExampleSection(note: "Your own things show here once you add one.", theme: theme) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(LastTimePlan.sorted(LastTimeExamples.items(now: now), now: now, calendar: context.calendar)) { item in
+                                    tileFace(item, now: now, editable: false)
+                                }
+                            }
+                        }
+                    }
                     Text("Every \u{201C}did it\u{201D} is kept, so you can look back years later.")
                         .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
                 }
@@ -160,41 +170,46 @@ struct LastTimeFullView: View {
     }
 
     private func tile(_ item: LastTimeItem, now: Date) -> some View {
+        Button { didIt(item) } label: { tileFace(item, now: now, editable: true) }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button { editing = item } label: { Label("History & settings", systemImage: "list.bullet.clipboard") }
+            }
+            .accessibilityLabel("\(item.name), \(LastTimePlan.elapsedText(since: item.lastDone, now: now, calendar: context.calendar))")
+            .accessibilityHint("Logs it as done now")
+    }
+
+    /// The tile's look; `editable: false` (the example) drops the edit button.
+    private func tileFace(_ item: LastTimeItem, now: Date, editable: Bool) -> some View {
         let status = LastTimePlan.status(item, now: now, calendar: context.calendar)
         let bar: Color = status == .overdue ? theme.danger : (status == .soon ? theme.warning : context.accent)
-        return Button { didIt(item) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Image(systemName: item.symbolName).font(.system(size: 18, weight: .semibold)).foregroundStyle(bar)
-                    Spacer()
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: item.symbolName).font(.system(size: 18, weight: .semibold)).foregroundStyle(bar)
+                Spacer()
+                if editable {
                     Button { editing = item } label: {
                         Image(systemName: "ellipsis.circle").font(.system(size: 16)).foregroundStyle(theme.secondaryLabel)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Edit \(item.name)")
                 }
-                Text(item.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.label).lineLimit(2)
-                Text(LastTimePlan.elapsedText(since: item.lastDone, now: now, calendar: context.calendar))
-                    .font(.system(size: 22, weight: .bold)).foregroundStyle(theme.label).minimumScaleFactor(0.7).lineLimit(1)
-                Text(LastTimePlan.dueText(item, now: now, calendar: context.calendar) ?? "Tap when you do it")
-                    .font(.system(size: 12, weight: status == .fine ? .regular : .semibold))
-                    .foregroundStyle(status == .fine ? theme.secondaryLabel : bar).lineLimit(1)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground)
-                    .overlay(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 2).fill(bar).frame(height: 3).padding(.horizontal, 12).padding(.bottom, 6)
-                    }
-            )
+            Text(item.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.label).lineLimit(2)
+            Text(LastTimePlan.elapsedText(since: item.lastDone, now: now, calendar: context.calendar))
+                .font(.system(size: 22, weight: .bold)).foregroundStyle(theme.label).minimumScaleFactor(0.7).lineLimit(1)
+            Text(LastTimePlan.dueText(item, now: now, calendar: context.calendar) ?? "Tap when you do it")
+                .font(.system(size: 12, weight: status == .fine ? .regular : .semibold))
+                .foregroundStyle(status == .fine ? theme.secondaryLabel : bar).lineLimit(1)
         }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button { editing = item } label: { Label("History & settings", systemImage: "list.bullet.clipboard") }
-        }
-        .accessibilityLabel("\(item.name), \(LastTimePlan.elapsedText(since: item.lastDone, now: now, calendar: context.calendar))")
-        .accessibilityHint("Logs it as done now")
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.secondaryBackground)
+                .overlay(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 2).fill(bar).frame(height: 3).padding(.horizontal, 12).padding(.bottom, 6)
+                }
+        )
     }
 
     private func didIt(_ item: LastTimeItem) {

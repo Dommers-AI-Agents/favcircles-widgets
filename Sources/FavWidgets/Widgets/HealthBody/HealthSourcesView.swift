@@ -59,6 +59,11 @@ struct HealthSourcesView: View {
             }
             Text("Private to you. Share a card of last night with the Share button if you want to.")
                 .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel).fixedSize(horizontal: false, vertical: true)
+            // Loaded and nothing from a night yet: how it works + an example
+            if let dashboard = store.dashboard, dashboard.lastNight == nil {
+                HealthBodyExamples(context: context)
+                    .padding(.top, 10)
+            }
         }
         // Back from Oura's sign-in page in Safari
         .onChange(of: scenePhase) { phase in

@@ -68,6 +68,11 @@ struct HabitFullView: View {
                     isAdding = true
                 }
 
+                // Nothing yet, not even archived: how it works + an example
+                if state.hasLoaded && model.habits.isEmpty {
+                    HabitExamples(context: context)
+                }
+
                 if !archived.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         WidgetUI.header("Archived", theme: theme)

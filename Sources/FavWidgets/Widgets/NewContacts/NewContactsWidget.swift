@@ -213,6 +213,7 @@ struct NewContactsFullView: View {
             WidgetUI.primaryButton("Show my new contacts", color: context.accent) {
                 Task { await model.requestAccess() }
             }
+            example.padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 24)
@@ -226,6 +227,7 @@ struct NewContactsFullView: View {
             Text("Turn on Contacts for FavCircles in Settings, then come back.")
                 .font(.system(size: 14)).foregroundStyle(theme.secondaryLabel).multilineTextAlignment(.center)
             WidgetUI.primaryButton("Open Settings", color: context.accent) { openSettings() }
+            example.padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 24)
@@ -248,6 +250,7 @@ struct NewContactsFullView: View {
             Text(model.loading ? "Reading your contacts…" : "No contacts yet.")
                 .font(.system(size: 15)).foregroundStyle(theme.secondaryLabel)
                 .frame(maxWidth: .infinity).padding(.top, 30)
+            if !model.loading { example.padding(.top, 10) }
         } else {
             let imported = RecentContacts.importedMinutes(model.contacts)
             ForEach(RecentContacts.sections(model.contacts, calendar: context.calendar), id: \.title) { section in
@@ -264,20 +267,53 @@ struct NewContactsFullView: View {
         }
     }
 
+    /// How it works and a made-up example list, until real contacts show.
+    private var example: some View {
+        let samples = NewContactsExamples.contacts(now: Date())
+        return VStack(alignment: .leading, spacing: 16) {
+            WidgetHowItWorks(NewContactsExamples.steps, accent: context.accent, theme: theme)
+            WidgetExampleSection(note: "Made-up people. Your own new contacts show here instead.", theme: theme) {
+                VStack(spacing: 0) {
+                    ForEach(samples) { contact in
+                        HStack(spacing: 12) {
+                            contactLine(contact, imported: false)
+                            if contact.phone != nil {
+                                actionIcon("phone.fill")
+                                actionIcon("message.fill")
+                            } else if contact.email != nil {
+                                actionIcon("envelope.fill")
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        if contact.id != samples.last?.id { Divider().padding(.leading, 60) }
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous).fill(theme.secondaryBackground))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Photo, name, when added and one detail (no taps).
+    private func contactLine(_ contact: RecentContact, imported: Bool) -> some View {
+        HStack(spacing: 12) {
+            avatar(contact)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(contact.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.label).lineLimit(1)
+                Text([imported ? "Imported together" : RecentContacts.addedText(contact.addedAt, calendar: context.calendar),
+                      contact.organization ?? contact.phone ?? contact.email].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     private func row(_ contact: RecentContact, imported: Bool) -> some View {
         HStack(spacing: 12) {
             Button { open(contact) } label: {
-                HStack(spacing: 12) {
-                    avatar(contact)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(contact.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.label).lineLimit(1)
-                        Text([imported ? "Imported together" : RecentContacts.addedText(contact.addedAt, calendar: context.calendar),
-                              contact.organization ?? contact.phone ?? contact.email].compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(size: 12)).foregroundStyle(theme.secondaryLabel).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+                contactLine(contact, imported: imported)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens the contact card")
@@ -314,12 +350,14 @@ struct NewContactsFullView: View {
         }
     }
 
+    private func actionIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(context.accent)
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(context.accent.opacity(0.12)))
+    }
+
     private func actionButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(context.accent)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(context.accent.opacity(0.12)))
-        }
+        Button(action: action) { actionIcon(symbol) }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }

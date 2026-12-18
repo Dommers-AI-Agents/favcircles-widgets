@@ -23,6 +23,11 @@ struct WakeUpFullView: View {
                 }
                 nextUp
                 alarmList
+                // Never a bare page (Wes, 2026-12-18): steps and an example
+                // until the first alarm is added
+                if settings.model.alarms.isEmpty {
+                    WakeUpEmptyExample(accent: context.accent, theme: theme, calendar: context.calendar)
+                }
                 stationList
                 tryIt
                 Text("Alarms ring even on silent or in a Focus. Stop opens your station; Snooze rings again after the minutes you pick. Private to you.")
@@ -130,28 +135,13 @@ struct WakeUpFullView: View {
         let detail = [AlarmClockPlan.daysText(alarm.days, calendar: context.calendar),
                       alarm.label.trimmingCharacters(in: .whitespaces).isEmpty ? nil : alarm.label,
                       station?.name].compactMap { $0 }.joined(separator: " · ")
-        return HStack(spacing: 12) {
-            Button { editingAlarm = alarm } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AlarmClockPlan.timeText(alarm.minutes, calendar: context.calendar))
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .foregroundStyle(alarm.enabled ? theme.label : theme.secondaryLabel)
-                    Text(detail).font(.system(size: 13)).foregroundStyle(theme.secondaryLabel).lineLimit(2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Toggle("", isOn: Binding(get: { alarm.enabled }, set: { on in
-                var next = alarm
-                next.enabled = on
-                save(next)
-            }))
-            .labelsHidden()
-            .tint(context.accent)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
+        return WakeAlarmRow(time: AlarmClockPlan.timeText(alarm.minutes, calendar: context.calendar), detail: detail,
+                            isOn: Binding(get: { alarm.enabled }, set: { on in
+                                var next = alarm
+                                next.enabled = on
+                                save(next)
+                            }),
+                            accent: context.accent, theme: theme) { editingAlarm = alarm }
     }
 
     // MARK: Stations
@@ -406,5 +396,36 @@ struct MusicStationEditSheet: View {
         result.link = url?.absoluteString ?? link
         onSave(result)
         dismiss()
+    }
+}
+
+/// One alarm in the list (also drawn by the empty page's example).
+struct WakeAlarmRow: View {
+    let time: String
+    let detail: String
+    let isOn: Binding<Bool>
+    let accent: Color
+    let theme: WidgetTheme
+    let onTap: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(time)
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .foregroundStyle(isOn.wrappedValue ? theme.label : theme.secondaryLabel)
+                    Text(detail).font(.system(size: 13)).foregroundStyle(theme.secondaryLabel).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(accent)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.secondaryBackground))
     }
 }

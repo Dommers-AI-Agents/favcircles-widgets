@@ -183,23 +183,16 @@ struct CalorieDayView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(theme.secondaryLabel)
                 .listRowSeparator(.hidden)
+            // Never logged anything (no recents either): how it works + an example
+            if settings.hasLoaded && month.hasLoaded && weekMonth.hasLoaded && settings.model.recentFoods.isEmpty
+                && !month.model.days.values.contains(where: { !$0.isEmpty })
+                && !weekMonth.model.days.values.contains(where: { !$0.isEmpty }) {
+                CalorieExamples(context: context, goal: goal)
+                    .listRowSeparator(.hidden)
+            }
         }
         ForEach(items) { entry in
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name)
-                        .font(.system(size: 15))
-                        .foregroundStyle(theme.label)
-                    if let line = CalorieFormat.macroLine(entry.macros) {
-                        Text(line).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
-                    }
-                }
-                Spacer()
-                Text("\(CalorieFormat.kcal(entry.kcal)) kcal")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(theme.label)
-            }
-            .padding(.vertical, 2)
+            Self.entryRow(entry, theme: theme)
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) {
                     month.update { $0.remove(id: entry.id, on: day) }
@@ -210,6 +203,25 @@ struct CalorieDayView: View {
                 }
             }
         }
+    }
+
+    /// One logged food: name, macros, kcal. Also drawn by the example.
+    static func entryRow(_ entry: FoodEntry, theme: WidgetTheme) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.system(size: 15))
+                    .foregroundStyle(theme.label)
+                if let line = CalorieFormat.macroLine(entry.macros) {
+                    Text(line).font(.system(size: 12)).foregroundStyle(theme.secondaryLabel)
+                }
+            }
+            Spacer()
+            Text("\(CalorieFormat.kcal(entry.kcal)) kcal")
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(theme.label)
+        }
+        .padding(.vertical, 2)
     }
 
     // MARK: Week
