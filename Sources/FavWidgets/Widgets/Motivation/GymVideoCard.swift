@@ -1,13 +1,16 @@
 import SwiftUI
+#if os(iOS)
+import WebKit
+#endif
 import FavWidgetsCore
 
 /// The "go to the gym" reminder on the Motivation widget's main screen
-/// (Wes, 2026-10-21). TikTok's embedded player stopped playing inside other
-/// apps (it shows "Watch this video on TikTok", 2026-12-18), so the tile opens
-/// our own Coach Mane card instead, and its play button opens the video in
-/// the TikTok app (or tiktok.com without it). Share sends our own link
-/// (`/app/widget/motivation?video=gym`), which opens this card straight away
-/// (Wes, 2026-11-27).
+/// (Wes, 2026-10-21): a tile that plays Papa Swolio's clip right here, in
+/// YouTube's player (the one Reels for You uses). TikTok's embedded player
+/// stopped playing inside other apps (2026-12-18), so the clip comes from his
+/// YouTube channel now (Wes: "Let's just stick with YouTube"). Share sends our
+/// own link (`/app/widget/motivation?video=gym`), which opens this player
+/// straight away (Wes, 2026-11-27).
 struct GymVideoCard: View {
     let context: WidgetContext
     let theme: WidgetTheme
@@ -60,38 +63,38 @@ struct GymVideoCard: View {
                                   imageJPEG: GymVideoShareCard.jpeg(accent: context.accent))])
     }
 
-    private func watchOnTikTok() {
+    private func watchOnYouTube() {
         guard let url = URL(string: MotivationShareText.gymVideoURL) else { return }
-        context.track("motivation_gym_video_opened_tiktok")
+        context.track("motivation_gym_video_opened_youtube")
         context.host.haptic(.light)
         context.host.openURL(url)
     }
 
     private var player: some View {
         VStack(spacing: 14) {
-            Button { watchOnTikTok() } label: {
-                GymVideoPoster(accent: context.accent, subtitle: "Tap to watch on TikTok")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Watch Go to the gym on TikTok")
+            #if os(iOS)
+            GymYouTubePlayer(videoId: MotivationShareText.gymVideoYouTubeID)
+                .aspectRatio(9 / 16, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            #endif
             HStack(spacing: 10) {
                 Button { share() } label: {
                     Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(.bordered)
                 .tint(context.accent)
-                Button { watchOnTikTok() } label: {
-                    Label("Watch on TikTok", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 34)
+                Button { watchOnYouTube() } label: {
+                    Label("Open in YouTube", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity, minHeight: 34)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .tint(context.accent)
             }
         }
         .padding(16)
         .background(theme.background.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 }
 
@@ -145,3 +148,39 @@ private struct GymVideoShareCard: View {
         #endif
     }
 }
+
+#if os(iOS)
+/// YouTube's own IFrame player for one clip (the only way YouTube's terms
+/// allow; nothing passes through our servers). The page loads with a real
+/// origin and sends a referrer: YouTube refuses an embed without them
+/// (errors 152/153), the same as the Reels player.
+private struct GymYouTubePlayer: UIViewRepresentable {
+    let videoId: String
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.isScrollEnabled = false
+        view.loadHTMLString(Self.html(videoId), baseURL: URL(string: "https://favcircles.com"))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    static func html(_ id: String) -> String {
+        let safe = id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        return """
+        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+        </head><body>
+        <iframe src="https://www.youtube.com/embed/\(safe)?playsinline=1&autoplay=1&rel=0&modestbranding=1&origin=https%3A%2F%2Ffavcircles.com"
+          allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </body></html>
+        """
+    }
+}
+#endif

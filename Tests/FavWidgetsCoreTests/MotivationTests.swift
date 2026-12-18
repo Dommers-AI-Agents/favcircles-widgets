@@ -77,7 +77,7 @@ struct MotivationTests {
         let line = MotivationLines.bank(.savage, .run)[0]
         #expect(MotivationShareText.shareText(line: line).contains(line))
         #expect(MotivationShareText.shareText(line: line).contains(MotivationShareText.gymVideoURL))
-        #expect(MotivationShareText.chatText(line: line) == "📣 Coach Mane says: \(line)\n▶ Go to the gym: https://www.tiktok.com/t/ZTfBJR7gQ/")
+        #expect(MotivationShareText.chatText(line: line) == "📣 Coach Mane says: \(line)\n▶ Go to the gym: https://www.youtube.com/shorts/ehzFzyDxh68")
         #expect(MotivationLines.all.allSatisfy { $0.count <= MotivationShareText.lineLimit })
     }
 

@@ -9,9 +9,11 @@ public enum MotivationShareText {
 
     /// The "go to the gym" video (Wes, 2026-10-21): played on the widget's main
     /// screen and linked wherever a line is shared, so the friend gets its thumbnail too.
-    public static let gymVideoURL = "https://www.tiktok.com/t/ZTfBJR7gQ/"
-    public static let gymVideoID = "7142494499367931179"
-    public static let gymVideoPlayerURL = "https://www.tiktok.com/player/v1/\(gymVideoID)?autoplay=0&music_info=0&description=0"
+    /// Papa Swolio's clip, from YouTube since 2026-12-18: TikTok's embedded player
+    /// stopped playing inside other apps, and YouTube's (the one Reels for You
+    /// uses) plays right in the card (Wes: "Let's just stick with YouTube").
+    public static let gymVideoYouTubeID = "ehzFzyDxh68"
+    public static let gymVideoURL = "https://www.youtube.com/shorts/\(gymVideoYouTubeID)"
     public static let gymVideoCaption = "▶ Go to the gym"
     public static let gymVideoLinkLine = "\(gymVideoCaption): \(gymVideoURL)"
 
